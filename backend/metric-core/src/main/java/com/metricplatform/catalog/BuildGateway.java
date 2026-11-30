@@ -30,6 +30,9 @@ public interface BuildGateway {
 
     ResultPage query(UUID buildId, QueryRequest request);
 
+    /** 指标取数必须携带已解析的构建策略。 */
+    ResultPage queryMetrics(UUID buildId, QueryRequest request, DatasetPolicyContext policy);
+
     /** 保留服务状态与业务诊断，禁止错误时回退旧协议。 */
     final class Failure extends RuntimeException {
         /** 原始上游 HTTP 状态。 */

@@ -21,6 +21,7 @@ class MetricMcpQueryTest {
     final AssetAccessService access = mock(AssetAccessService.class);
     final TenantAssets ownership = mock(TenantAssets.class);
     final QueryAuditRepository audit = mock(QueryAuditRepository.class);
+    final DatasetPolicyResolver policies = mock(DatasetPolicyResolver.class);
     final MetricMcpTools tools =
             new MetricMcpTools(
                     environments,
@@ -28,7 +29,12 @@ class MetricMcpQueryTest {
                     gateway,
                     access,
                     new QueryService(
-                            gateway, mock(EnvironmentBuildGateway.class), audit, ownership, access),
+                            gateway,
+                            mock(EnvironmentBuildGateway.class),
+                            audit,
+                            ownership,
+                            access,
+                            policies),
                     mock(AssetDiscoveryService.class),
                     mock(com.metricplatform.ontology.OntologyDiscoveryService.class));
     final Map<String, Object> args =
@@ -58,6 +64,8 @@ class MetricMcpQueryTest {
         SecurityContextHolder.getContext()
                 .setAuthentication(
                         UsernamePasswordAuthenticationToken.authenticated(actor, null, List.of()));
+        when(policies.resolve(eq(build), any()))
+                .thenReturn(new DatasetPolicyContext(build, List.of(), List.of()));
         when(environments.resolve(env, build)).thenReturn(scope);
         when(access.check(eq(build), any())).thenAnswer(i -> i.getArgument(1));
     }
@@ -74,7 +82,8 @@ class MetricMcpQueryTest {
                 .isInstanceOfSatisfying(
                         SecurityException.class,
                         e -> assertThat(MetricMcpServer.problem(e).code()).isEqualTo("FORBIDDEN"));
-        verifyNoInteractions(gateway, audit);
+        verifyNoInteractions(gateway);
+        verify(audit).record(any(), eq(build), eq(user), eq("QUERY"), eq("DENIED"));
     }
 
     @Test
@@ -96,7 +105,7 @@ class MetricMcpQueryTest {
         var result = JSON.valueToTree(tools.call("list_dimension_values", args));
         assertThat(result.get("rows")).isEqualTo(JSON.valueToTree(rows));
         assertThat(result.get("resultTruncated").booleanValue()).isTrue();
-        verify(audit).record(any(), eq(build), eq(user));
+        verify(audit).record(any(), eq(build), eq(user), eq("DIMENSION_VALUES"), eq("SUCCEEDED"));
     }
 
     @Test
@@ -119,7 +128,7 @@ class MetricMcpQueryTest {
         args.put(
                 "filters", List.of(Map.of("optionId", "net", "operator", "=", "value", precision)));
         args.put("orderBy", List.of(Map.of("fieldId", "region", "direction", "DESC")));
-        when(gateway.query(eq(build), any()))
+        when(gateway.queryMetrics(eq(build), any(), any()))
                 .thenReturn(
                         new ResultPage(
                                 build,
@@ -144,7 +153,7 @@ class MetricMcpQueryTest {
         when(environments.resolve(env, build))
                 .thenReturn(scope)
                 .thenThrow(QueryEnvironmentResolver.changed());
-        when(gateway.query(eq(build), any()))
+        when(gateway.queryMetrics(eq(build), any(), any()))
                 .thenReturn(
                         new ResultPage(
                                 build,
@@ -171,7 +180,7 @@ class MetricMcpQueryTest {
                         502,
                         new ErrorView(
                                 "SERVICE_AUTHENTICATION_FAILED", "服务凭据无效", false, null, build));
-        when(gateway.query(eq(build), any())).thenThrow(failure);
+        when(gateway.queryMetrics(eq(build), any(), any())).thenThrow(failure);
         assertThatThrownBy(() -> tools.call("query_metrics", args))
                 .isInstanceOfSatisfying(
                         BuildGateway.Failure.class,

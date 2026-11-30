@@ -85,8 +85,21 @@ public interface PlatformIdentityRepository {
     AgentCredential findAgentCredential(UUID identityId, UUID credentialId);
     boolean revokeAgentCredential(UUID identityId, UUID credentialId, Instant revokedAt);
 
+    /** 账号管理操作的目标与受影响身份相同。 */
+    default void writeAudit(
+            String actorId,
+            String action,
+            String resourceType,
+            UUID resourceId,
+            String outcome,
+            String detailJson) {
+        writeAudit(actorId, resourceId, action, resourceType, resourceId, outcome, detailJson);
+    }
+
+    /** 数据集等非账号资源需分别指定生效身份及目标资源。 */
     void writeAudit(
             String actorId,
+            UUID effectiveIdentityId,
             String action,
             String resourceType,
             UUID resourceId,

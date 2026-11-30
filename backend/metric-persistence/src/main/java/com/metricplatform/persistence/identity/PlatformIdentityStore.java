@@ -216,6 +216,7 @@ public class PlatformIdentityStore implements PlatformIdentityRepository {
 
     public void writeAudit(
             String actorId,
+            UUID effectiveIdentityId,
             String action,
             String resourceType,
             UUID resourceId,
@@ -224,7 +225,7 @@ public class PlatformIdentityStore implements PlatformIdentityRepository {
         EventEntity event = new EventEntity();
         event.setId(UUID.randomUUID());
         event.setActorId(actorId);
-        event.setEffectiveIdentityId(resourceId);
+        event.setEffectiveIdentityId(effectiveIdentityId);
         event.setAction(action);
         event.setResourceType(resourceType);
         event.setResourceId(resourceId);

@@ -69,9 +69,14 @@ public class AssetAccessService {
     public QueryRequest check(UUID build, QueryRequest input) {
         var checked = query(build).check(input);
         // 获取合法维度可能较慢，完成解析后再次确认发布版本。
+        requireLive(build);
+        return checked;
+    }
+
+    /** 慢速元数据读取结束后，核验读者取数对应的构建仍然生效。 */
+    public void requireLive(UUID build) {
         if (!build.equals(deployed.live(store.target(build))))
             throw new ResponseStatusException(HttpStatus.GONE, "部署已切换，请刷新资产列表");
-        return checked;
     }
 
     public AvailableDimensionsView dimensionChoices(UUID build, AvailableDimensionsRequest input) {

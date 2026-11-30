@@ -64,7 +64,7 @@ mvn -f .\backend\metric-app\pom.xml spring-boot:run
 | --- | --- |
 | `DBT_SERVICE_BASE_URI` | dbt-service 地址，默认 `http://127.0.0.1:8000` |
 | `DBT_SERVICE_QUERY_TIMEOUT` | 同步选项与查询的有界 HTTP 等待上限，默认 `PT1860S`，需高于服务执行时限（默认 1800 秒）；外围代理等待时间须更长。其他服务读取仍限 30 秒 |
-| `DBT_SERVICE_TOKEN` | 服务访问凭据，供 HTTP 适配使用，不发送到浏览器 |
+| `DBT_SERVICE_TOKEN` | 平台和所有 dbt-service 副本共用的 Bearer 凭据，指标 QUERY 必须配置 |
 
 前端在 `frontend/` 运行：
 

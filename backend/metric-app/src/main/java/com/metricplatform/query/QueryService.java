@@ -3,6 +3,7 @@ package com.metricplatform.query;
 import com.metricplatform.catalog.AssetAccessService;
 import com.metricplatform.catalog.BuildContracts.*;
 import com.metricplatform.catalog.BuildGateway;
+import com.metricplatform.catalog.DatasetPolicyResolver;
 import com.metricplatform.catalog.api.BuildRequestParser;
 import com.metricplatform.environment.EnvironmentBuildGateway;
 import com.metricplatform.security.PlatformPrincipal;
@@ -30,6 +31,11 @@ public class QueryService {
     /** 执行前重新检查账号当前的资产授权。 */
     private final AssetAccessService access;
 
+    /** 仅指标取数使用当前账号及固定构建的行列规则。 */
+    private final DatasetPolicyResolver policies;
+
+    private static final String SUCCESS = "SUCCEEDED", DENIED = "DENIED", FAILED = "FAILED";
+
     public record Execution(
             /** 实际提交的请求。 */
             QueryRequest appliedQuery,
@@ -47,15 +53,40 @@ public class QueryService {
         var principal = PlatformPrincipal.current();
         ownership.requireTenantBuild(buildId);
         var request = BuildRequestParser.parse(body, QueryRequest.class);
-        // EXPLAIN 只编译 SQL，沿用平台的租户内口径可见性。
-        if (!principal.manager() && request.mode() != QueryMode.EXPLAIN)
-            request = access.check(buildId, request);
-        // 新请求确认服务的实时能力，历史投影不能作为执行许可。
-        builds.getBuild(buildId);
-        var query = gateway.query(buildId, request);
-        if (!buildId.equals(query.buildId())) throw new MismatchedBuild();
-        // 本地审计身份仅供归因，不作为服务查询身份返回或用于结果读取。
-        audit.record(UUID.randomUUID(), buildId, principal.identityId());
-        return new Execution(request, query);
+        String outcome = FAILED;
+        try {
+            // EXPLAIN 只编译 SQL，沿用平台的租户内口径可见性。
+            if (!principal.manager() && request.mode() != QueryMode.EXPLAIN)
+                request = access.check(buildId, request);
+            builds.getBuild(buildId);
+            ResultPage query;
+            if (request.mode() == QueryMode.QUERY) {
+                var policy = policies.resolve(buildId, principal);
+                // 策略解析可能等待固定构建的字段证据，读者执行前必须再次核对生效部署。
+                if (!principal.manager()) access.requireLive(buildId);
+                query = gateway.queryMetrics(buildId, request, policy);
+            } else {
+                query = gateway.query(buildId, request);
+            }
+            if (!buildId.equals(query.buildId()) || request.mode() != query.mode())
+                throw new MismatchedBuild();
+            outcome = SUCCESS;
+            return new Execution(request, query);
+        } catch (BuildGateway.Failure failure) {
+            outcome = failure.error().code();
+            throw failure;
+        } catch (SecurityException
+                | org.springframework.security.access.AccessDeniedException failure) {
+            outcome = DENIED;
+            throw failure;
+        } finally {
+            // 拒绝和执行成功都可归因。保存错误码，避免引入底层异常文本和权限值。
+            audit.record(
+                    UUID.randomUUID(),
+                    buildId,
+                    principal.identityId(),
+                    request.mode().name(),
+                    outcome);
+        }
     }
 }

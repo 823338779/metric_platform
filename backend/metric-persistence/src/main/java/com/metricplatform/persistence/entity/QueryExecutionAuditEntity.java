@@ -20,4 +20,8 @@ public class QueryExecutionAuditEntity extends BaseEntity {
     private UUID buildId;
     private UUID userId;
     private Instant completedAt;
+    /** 查询请求的业务模式。 */
+    private String queryMode;
+    /** 执行结果或稳定拒绝类别。 */
+    private String outcome;
 }

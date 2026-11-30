@@ -207,7 +207,7 @@ class DeployedAssetAccessApiTest {
                 .andExpect(jsonPath("$.dimensions[0].granted").value(false));
         String path = "/api/dbt/builds/" + build + "/queries";
         String summary = "{\"mode\":\"QUERY\",\"metrics\":[\"sales\"]}";
-        when(gateway.query(eq(build), any()))
+        when(gateway.queryMetrics(eq(build), any(), any()))
                 .thenReturn(
                         new ResultPage(
                                 build,
@@ -313,7 +313,8 @@ class DeployedAssetAccessApiTest {
                                 .contentType("application/json")
                                 .content(summary))
                 .andExpect(status().isGone());
-        verify(gateway, times(2)).query(eq(build), any());
+        verify(gateway).queryMetrics(eq(build), any(), any());
+        verify(gateway).query(eq(build), any());
     }
 
     private PlatformPrincipal actor(UUID id, String tenant, PlatformPrincipal.Role role) {

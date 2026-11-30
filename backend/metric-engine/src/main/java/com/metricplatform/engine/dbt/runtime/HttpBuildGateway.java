@@ -53,6 +53,7 @@ public class HttpBuildGateway implements BuildGateway {
             ERROR_TYPE = "type",
             REQUEST_VALIDATION_ERROR = "REQUEST_VALIDATION_ERROR";
     private static final String SERVICE_AUTHENTICATION_FAILED = "SERVICE_AUTHENTICATION_FAILED";
+    private static final String COLUMN_ACCESS_DENIED = "COLUMN_ACCESS_DENIED";
     private static final String CATALOG = "/catalog",
             CATALOG_SEARCH = CATALOG + "/search",
             RESOURCES = "/resources/",
@@ -283,8 +284,25 @@ public class HttpBuildGateway implements BuildGateway {
     }
 
     public ResultPage query(UUID id, QueryRequest request) {
+        if (request != null && request.mode() == QueryMode.QUERY)
+            throw new IllegalArgumentException("指标查询缺少构建权限");
+        return postQuery(id, request, request);
+    }
+
+    public ResultPage queryMetrics(UUID id, QueryRequest request, DatasetPolicyContext policy) {
+        // 构建和策略均由服务端解析，此处防止模式分派或绑定错误。
+        if (request == null
+                || request.mode() != QueryMode.QUERY
+                || policy == null
+                || !id.equals(policy.buildId())
+                || policy.rowRules() == null
+                || policy.columnRules() == null) throw new IllegalArgumentException("指标查询权限与构建不匹配");
+        return postQuery(id, request, new MetricQueryEnvelope(request, policy));
+    }
+
+    private ResultPage postQuery(UUID id, QueryRequest request, Object body) {
         var result =
-                scoped(id, call(POST, QUERY + parameters(BUILD_ID, id), request, ResultPage.class));
+                scoped(id, call(POST, QUERY + parameters(BUILD_ID, id), body, ResultPage.class));
         // 同步服务返回完整结果，不再持久化查询身份或分页状态。
         if (result.mode() == null) throw invalid();
         if (result.mode() == QueryMode.EXPLAIN) {
@@ -328,6 +346,14 @@ public class HttpBuildGateway implements BuildGateway {
                 if (bytes.length > maxBytes) throw invalid();
                 // 服务凭据与平台登录身份独立，不能将上游认证失败透传为浏览器登录过期。
                 if (response.statusCode() == 401 || response.statusCode() == 403) {
+                    // 已鉴权指标的业务拒绝保留 403，只下发平台固定消息。
+                    if (response.statusCode() == 403
+                            && body instanceof MetricQueryEnvelope
+                            && columnDenied(bytes))
+                        throw new Failure(
+                                403,
+                                new ErrorView(
+                                        COLUMN_ACCESS_DENIED, "无权限使用指标查询字段", false, null, null));
                     throw new Failure(
                             502,
                             new ErrorView(
@@ -393,6 +419,16 @@ public class HttpBuildGateway implements BuildGateway {
                 };
         if (!id.equals(actual)) throw invalid();
         return value;
+    }
+
+    private boolean columnDenied(byte[] body) {
+        try {
+            var error = mapper.readTree(body);
+            return error != null
+                    && COLUMN_ACCESS_DENIED.equals(error.path(ERROR).path(CODE).asText());
+        } catch (IOException ignored) {
+            return false;
+        }
     }
 
     private static Failure invalid() {

@@ -75,6 +75,34 @@ class TenantAccountApiTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.role").value("READ_ONLY"));
         String readerToken = login(reader, tenant, "READ_ONLY");
+        // 属性按账号维护并保留前导零，读者不能自行扩大门店范围。
+        String readerId =
+                new ObjectMapper()
+                        .readTree(
+                                mvc.perform(
+                                                get("/api/v1/auth/me")
+                                                        .header("Authorization", readerToken))
+                                        .andReturn()
+                                        .getResponse()
+                                        .getContentAsString())
+                        .get("identityId")
+                        .asText();
+        String attrs = ACCOUNTS + "/" + readerId + "/attributes";
+        String values = "{\"departmentIds\":[],\"storeIds\":[\"001\"]}";
+        mvc.perform(
+                        put(attrs)
+                                .header("Authorization", managerToken)
+                                .contentType("application/json")
+                                .content(values))
+                .andExpect(status().isOk());
+        mvc.perform(get(attrs).header("Authorization", managerToken))
+                .andExpect(jsonPath("$.storeIds[0]").value("001"));
+        mvc.perform(
+                        put(attrs)
+                                .header("Authorization", readerToken)
+                                .contentType("application/json")
+                                .content(values))
+                .andExpect(status().isForbidden());
         mvc.perform(
                         post(ACCOUNTS)
                                 .header("Authorization", readerToken)

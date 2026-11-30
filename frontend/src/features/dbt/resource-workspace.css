@@ -565,3 +565,29 @@
     transition: none !important;
   }
 }
+
+/* 策略表格可在窄屏及字段较多时滚动，账号选择器独立于字段清单。 */
+.policy-account {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 16px 0;
+}
+.policy-fields {
+  max-height: 48vh;
+  overflow: auto;
+}
+.policy-fields table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.policy-fields th,
+.policy-fields td {
+  padding: 8px;
+  border-bottom: 1px solid var(--workspace-line);
+  text-align: left;
+}
+.policy-fields small {
+  display: block;
+  font-weight: normal;
+}

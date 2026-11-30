@@ -1,11 +1,16 @@
 package com.metricplatform.identity;
 
+import com.metricplatform.catalog.DatasetPolicyRepository;
+import com.metricplatform.catalog.DatasetPolicyRepository.Attribute;
+import com.metricplatform.catalog.DatasetPolicyRepository.AttributeValue;
 import com.metricplatform.identity.api.IdentityDtos;
 import com.metricplatform.identity.api.IdentityDtos.AuthTokenRequest;
 import com.metricplatform.security.PlatformPrincipal;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +30,60 @@ public class TenantAccountService {
     private final PlatformIdentityRepository identities;
     private final PasswordEncoder encoder;
     private final Clock clock;
+
+    /** 管理者写入的部门和门店集合，指标查询时重新读取。 */
+    private final DatasetPolicyRepository policies;
+
+    private static final String ATTRIBUTES_CHANGED = "ACCOUNT_ATTRIBUTES_REPLACED";
+
+    public record Attributes(
+            /** 部门 ID 原值。 */
+            List<String> departmentIds,
+            /** 门店 ID 原值。 */
+            List<String> storeIds) {}
+
+    public Attributes attributes(PlatformPrincipal actor, UUID account) {
+        actor.requireManager();
+        TenantScope.require(actor.tenantId());
+        policies.requireAccount(account, false);
+        var items = policies.attributes(account);
+        return new Attributes(
+                values(items, Attribute.DEPARTMENT_IDS), values(items, Attribute.STORE_IDS));
+    }
+
+    private static List<String> values(List<AttributeValue> items, Attribute kind) {
+        return items.stream()
+                .filter(v -> v.attribute() == kind)
+                .map(AttributeValue::value)
+                .toList();
+    }
+
+    /** 验证两个完整集合后同时替换，不把属性值传给审计。 */
+    @Transactional
+    public Attributes replaceAttributes(PlatformPrincipal actor, UUID account, Attributes input) {
+        actor.requireManager();
+        TenantScope.require(actor.tenantId());
+        policies.requireAccount(account, true);
+        var items = new ArrayList<AttributeValue>();
+        collect(items, Attribute.DEPARTMENT_IDS, input.departmentIds());
+        collect(items, Attribute.STORE_IDS, input.storeIds());
+        policies.replaceAttributes(account, items);
+        identities.writeAudit(
+                actor.identityId().toString(),
+                ATTRIBUTES_CHANGED,
+                USER,
+                account,
+                SUCCEEDED,
+                EMPTY_DETAILS);
+        return attributes(actor, account);
+    }
+
+    private static void collect(List<AttributeValue> items, Attribute kind, List<String> values) {
+        if (values == null
+                || values.stream().anyMatch(v -> v == null || v.isBlank() || v.indexOf(0) >= 0))
+            throw new IllegalArgumentException("请提供完整的非空文本 ID 集合");
+        values.stream().distinct().map(v -> new AttributeValue(kind, v)).forEach(items::add);
+    }
 
     /** 租户与管理者同时提交，登录名冲突时整个事务回滚。 */
     @Transactional

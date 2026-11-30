@@ -226,7 +226,33 @@ public final class BuildContracts {
             /** 完整原生节点，保留引擎扩展字段及数值精度。 */
             Map<String, Object> resource,
             /** 无源码路径时为空，不从工作目录猜测源码。 */
-            ResourceSource source) {}
+            ResourceSource source,
+            /** 固定构建采集的物理列及类型，历史或未采集资源为空。 */
+            Map<String, String> policyColumns) {
+        public ResourceView(UUID buildId, String resourceId, Map<String, Object> resource, ResourceSource source) {
+            this(buildId, resourceId, resource, source, null);
+        }
+    }
+
+    public record RowRule(
+            /** 该构建中的模型。 */ String nodeId,
+            /** 策略使用的物理列。 */ String columnName,
+            /** 固定版本的物理类型。 */ String columnType,
+            /** 集合判断操作。 */ String operator,
+            /** 已解析为物理类型的账号属性。 */ List<Object> values) {}
+
+    public record ColumnRule(
+            /** 禁用列所属的固定构建模型。 */ String nodeId,
+            /** 本次账号拒绝访问的列。 */ List<String> columns) {}
+
+    public record DatasetPolicyContext(
+            /** 当前查询的构建。 */ UUID buildId,
+            /** 直接读取各模型时实施的行规则。 */ List<RowRule> rowRules,
+            /** 业务 SQL 的列访问限制。 */ List<ColumnRule> columnRules) {}
+
+    public record MetricQueryEnvelope(
+            /** 指标查询参数。 */ QueryRequest query,
+            /** 服务端解析的账号策略。 */ DatasetPolicyContext policy) {}
 
     /** 以字段区分两种引擎原生分组形式，传输时不增加类型标记。 */
     @JsonTypeInfo(use = JsonTypeInfo.Id.DEDUCTION)

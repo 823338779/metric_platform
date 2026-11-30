@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.metricplatform.persistence.mapper.DatasetPolicyMapper">
+    <!-- 父行存在性校验与同一账号或数据集的并发替换串行化。 -->
+    <select id="account" resultType="java.util.UUID" flushCache="true" useCache="false">
+        select id from platform_user where not is_deleted and id=#{account}
+        <if test="lock">for update</if>
+    </select>
+    <select id="dataset" resultType="java.util.UUID" flushCache="true" useCache="false">
+        select asset_id from deployed_asset where not is_deleted and asset_id=#{asset} and kind='DATASET'
+        <if test="lock">for update</if>
+    </select>
+    <select id="attributes" resultType="com.metricplatform.catalog.DatasetPolicyRepository$AttributeValue">
+        select attribute,value from account_query_attribute where not is_deleted and user_id=#{account}
+        order by attribute,value
+    </select>
+
+    <!-- 只读取固定构建对应的稳定资产，管理端可读取全部账号的列拒绝条目。 -->
+    <sql id="members">asset_id in <foreach collection="assets" item="id" open="(" separator="," close=")">#{id}</foreach></sql>
+    <select id="rows" resultType="com.metricplatform.catalog.DatasetPolicyRepository$StoredRow">
+        select asset_id,column_name,column_type,attribute from dataset_row_condition
+        where not is_deleted and <include refid="members"/> order by asset_id,column_name
+    </select>
+    <select id="denials" resultType="com.metricplatform.catalog.DatasetPolicyRepository$StoredDenial">
+        select asset_id,account_id,column_name,column_type from dataset_column_denial
+        where not is_deleted and <include refid="members"/>
+        <if test="account != null">and account_id=#{account}</if> order by asset_id,account_id,column_name
+    </select>
+
+    <!-- 构建登记会省略有歧义的同名模型，必须区分模型确实不在该构建及规则丢失。 -->
+    <select id="unmappedPolicyNames" resultType="string">
+        select a.canonical_name from deployed_asset a
+        where a.tenant_id=#{tenant} and a.environment_id=#{environment} and a.kind='DATASET'
+          and not exists (select from asset_build_member m where m.tenant_id=a.tenant_id
+              and m.asset_id=a.asset_id and m.build_id=#{build} and not m.is_deleted and not a.is_deleted)
+          and (exists (select from dataset_row_condition r where r.tenant_id=a.tenant_id
+                  and r.asset_id=a.asset_id and not r.is_deleted)
+              or exists (select from dataset_column_denial d where d.tenant_id=a.tenant_id
+                  and d.asset_id=a.asset_id and d.account_id=#{account} and not d.is_deleted))
+    </select>
+
+    <!-- 操作历史单独记录到审计表，集合值仅保留当前内容。 -->
+    <delete id="clearAttributes">delete from account_query_attribute where user_id=#{account}</delete>
+    <delete id="clearRows">delete from dataset_row_condition where asset_id=#{asset}</delete>
+    <delete id="clearDenials">delete from dataset_column_denial where asset_id=#{asset}</delete>
+    <insert id="insertAttributes">
+        insert into account_query_attribute(tenant_id,user_id,attribute,value) values
+        <foreach collection="items" item="i" separator=",">(#{tenant},#{account},#{i.attribute},#{i.value})</foreach>
+    </insert>
+    <insert id="insertRows">
+        insert into dataset_row_condition(tenant_id,asset_id,column_name,column_type,attribute) values
+        <foreach collection="items" item="i" separator=",">(#{tenant},#{i.assetId},#{i.columnName},#{i.columnType},#{i.attribute})</foreach>
+    </insert>
+    <insert id="insertDenials">
+        insert into dataset_column_denial(tenant_id,asset_id,account_id,column_name,column_type) values
+        <foreach collection="items" item="i" separator=",">(#{tenant},#{i.assetId},#{i.accountId},#{i.columnName},#{i.columnType})</foreach>
+    </insert>
+</mapper>

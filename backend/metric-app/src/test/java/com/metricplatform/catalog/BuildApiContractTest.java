@@ -40,6 +40,7 @@ class BuildApiContractTest {
     @Autowired TenantFixtureMapper tenants;
     @Autowired CatalogFixtureMapper fixtures;
     @MockitoBean BuildGateway gateway;
+    @MockitoBean com.metricplatform.catalog.DatasetPolicyResolver policies;
     @MockitoBean EnvironmentBuildGateway environmentBuilds;
     @MockitoBean PlatformAuthenticationService authentication;
     private static final String ROOT = "/api/dbt", TOKEN = "test-v3";
@@ -49,6 +50,8 @@ class BuildApiContractTest {
 
     @BeforeEach
     void login() {
+        when(policies.resolve(eq(build), any()))
+                .thenReturn(new DatasetPolicyContext(build, List.of(), List.of()));
         var manager = TenantFixture.bind(tenants, ENVIRONMENT_ID, build);
         user = manager.identityId();
         when(authentication.authenticate(TOKEN)).thenReturn(manager);
@@ -278,7 +281,7 @@ class BuildApiContractTest {
                                 true,
                                 null,
                                 null));
-        when(gateway.query(build, request))
+        when(gateway.queryMetrics(eq(build), eq(request), any()))
                 .thenReturn(
                         new ResultPage(
                                 build,

@@ -28,6 +28,7 @@ public final class PlatformIdentityAuditWriter {
             Map<String, Object> detail) {
         events.writeAudit(
                 actor == null ? "bootstrap" : actor.identityId().toString(),
+                actor == null ? null : actor.identityId(),
                 action,
                 resourceType,
                 resourceId,

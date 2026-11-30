@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import { Alert, Button, Input, Modal } from 'antd';
+import { Alert, Button, Input, Modal, Space } from 'antd';
 import { ApartmentOutlined, PlusOutlined } from '@ant-design/icons';
 import { createHttpClient, ApiProblem } from '../../api/httpClient';
 import { getAuthSession, type AuthIdentity } from '../../api/auth';
 import { AssetGrantPanel } from './AssetAccess';
+import { AccountAttributesButton } from './AccountAttributes';
 import './accounts.css';
 
 export const ACCOUNTS_PATH = '/tenant/accounts';
@@ -23,13 +24,16 @@ export function TenantAccountsPage() {
             <ApartmentOutlined aria-hidden /> 当前租户 <code>{identity.tenant_id}</code>
           </p>
         </div>
-        <Button
-          type="primary"
-          icon={<PlusOutlined aria-hidden />}
-          onClick={() => setCreating(true)}
-        >
-          新建账号
-        </Button>
+        <Space>
+          <AccountAttributesButton accountId={identity.identityId} label="我的查询属性" />
+          <Button
+            type="primary"
+            icon={<PlusOutlined aria-hidden />}
+            onClick={() => setCreating(true)}
+          >
+            新建账号
+          </Button>
+        </Space>
       </header>
       {created && <Alert type="success" showIcon role="status" title="只读账号已创建" />}
       <AssetGrantPanel key={created?.identityId} initialId={created?.identityId} />

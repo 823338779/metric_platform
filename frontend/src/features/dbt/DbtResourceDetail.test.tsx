@@ -403,3 +403,152 @@ it('shows metadata and ordinary query actions for assets without data grants', a
   expect(screen.getByRole('button', { name: /开始分析/ })).toBeTruthy();
   expect(screen.getByRole('button', { name: '预览数据' })).toBeTruthy();
 });
+
+it('按固定构建保存行条件与账号拒绝列，删除后重读策略', async () => {
+  const { saveAuthSession, clearAuthSession } = await import('../../api/auth');
+  saveAuthSession({
+    accessToken: 'fixture',
+    tokenType: 'Bearer',
+    expiresIn: 3600,
+    identity: {
+      identityId: 'owner',
+      subject: 'owner',
+      displayName: '管理员',
+      role: 'TENANT_MANAGER',
+      authVersion: 1,
+      tenant_id: 'tn',
+    },
+  });
+  const empty = { rowConditions: [], columnDenials: [] };
+  let policy = empty;
+  const fetcher = vi.fn(async (url: string, init: RequestInit) => {
+    if (url.endsWith('/assets'))
+      return Response.json([
+        { assetId: 'asset', buildId: 'release-1', nodeId: 'model.p.orders', kind: 'DATASET' },
+      ]);
+    if (url.endsWith('/accounts')) return Response.json([{ id: 'A', username: '读者 A' }]);
+    if (url.endsWith('/asset/query-policy')) {
+      if (init.method === 'PUT') policy = JSON.parse(init.body as string);
+      if (init.method === 'DELETE') {
+        policy = empty;
+        return new Response(null, { status: 204 });
+      }
+      return Response.json(policy);
+    }
+    throw Error(url);
+  });
+  vi.stubGlobal('fetch', fetcher);
+  try {
+    const client = api('TABLE');
+    client.getDbtPresentation.mockResolvedValue({
+      ...presentation('TABLE'),
+      resourceId: 'model.p.orders',
+      policyColumns: { dept: 'int', cost: 'decimal(8,2)' },
+    } as never);
+    render(
+      <DbtResourceDetail
+        projectId=""
+        buildId="release-1"
+        resourceId="model.p.orders"
+        api={client as never}
+        onSelect={vi.fn()}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: '查询权限' }));
+    fireEvent.change(await screen.findByLabelText('dept 行条件'), {
+      target: { value: 'DEPARTMENT_IDS' },
+    });
+    fireEvent.change(screen.getByLabelText('限制账号'), { target: { value: 'A' } });
+    fireEvent.click(screen.getByLabelText('禁止访问 cost'));
+    fireEvent.click(screen.getByRole('button', { name: '保存策略' }));
+    await screen.findByText('策略已保存');
+    expect(policy).toEqual({
+      buildId: 'release-1',
+      rowConditions: [{ columnName: 'dept', attribute: 'DEPARTMENT_IDS' }],
+      columnDenials: [{ accountId: 'A', columnName: 'cost' }],
+    });
+    fireEvent.click(screen.getByRole('button', { name: '清空策略' }));
+    await screen.findByText('策略已清空');
+    expect((screen.getByLabelText('禁止访问 cost') as HTMLInputElement).checked).toBe(false);
+  } finally {
+    clearAuthSession();
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each(['reader', 'oldBuild', 'missingColumns', 'switchOnSave'] as const)(
+  '保护数据集配置入口和构建版本 %s',
+  async (scenario) => {
+    const { saveAuthSession, clearAuthSession } = await import('../../api/auth');
+    saveAuthSession({
+      accessToken: 'fake',
+      tokenType: 'Bearer',
+      expiresIn: 3600,
+      identity: {
+        identityId: 'manager',
+        displayName: '管理员',
+        subject: 'manager',
+        authVersion: 1,
+        tenant_id: 'tenant',
+        role: scenario === 'reader' ? 'READ_ONLY' : 'TENANT_MANAGER',
+      },
+    });
+    let writes = 0;
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      if (url.endsWith('/assets'))
+        return Response.json([
+          {
+            buildId: scenario === 'oldBuild' ? 'release-2' : 'release-1',
+            nodeId: 'r',
+            assetId: 'a',
+            kind: 'DATASET',
+          },
+        ]);
+      if (url.endsWith('/accounts')) return Response.json([]);
+      if (init.method === 'PUT') {
+        writes++;
+        return Response.json({ detail: '部署已切换，请刷新' }, { status: 409 });
+      }
+      return Response.json({ rowConditions: [], columnDenials: [] });
+    });
+    try {
+      const client = api('TABLE');
+      client.getDbtPresentation.mockResolvedValue({
+        ...presentation('TABLE'),
+        policyColumns: scenario === 'missingColumns' ? null : { dept: 'int' },
+      } as never);
+      render(
+        <DbtResourceDetail
+          projectId=""
+          buildId="release-1"
+          resourceId="r"
+          onSelect={vi.fn()}
+          api={client as never}
+        />,
+      );
+      await screen.findByText('TABLE title');
+      if (scenario === 'reader') {
+        expect(screen.queryByRole('button', { name: '查询权限' })).toBeNull();
+        return;
+      }
+      fireEvent.click(screen.getByRole('button', { name: '查询权限' }));
+      if (scenario === 'oldBuild') await screen.findByText(/未在当前生效构建中唯一登记/);
+      else if (scenario === 'missingColumns') await screen.findByText(/缺少物理字段清单/);
+      else {
+        fireEvent.change(await screen.findByLabelText('dept 行条件'), {
+          target: { value: 'STORE_IDS' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: '保存策略' }));
+        await screen.findByText('部署已切换，请刷新');
+        expect((screen.getByLabelText('dept 行条件') as HTMLSelectElement).value).toBe('STORE_IDS');
+      }
+      expect((screen.getByRole('button', { name: '保存策略' }) as HTMLButtonElement).disabled).toBe(
+        true,
+      );
+      expect(writes).toBe(scenario === 'switchOnSave' ? 1 : 0);
+    } finally {
+      clearAuthSession();
+      vi.unstubAllGlobals();
+    }
+  },
+);

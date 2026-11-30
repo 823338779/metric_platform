@@ -104,6 +104,8 @@ export type NativeNode = Record<string, unknown> & {
 };
 export type NativeCatalog = (NativeNode & { unique_id: string })[];
 export type ResourceView = {
+  /** 固定构建的受信物理列及类型；历史构建可能缺少证据。 */
+  policyColumns?: Record<string, string> | null;
   buildId: string;
   resourceId: string;
   resource: NativeNode;
@@ -188,3 +190,45 @@ export function createBuildCatalogApi(fetcher?: Fetcher) {
 }
 export const buildCatalogApi = createBuildCatalogApi();
 export type BuildCatalogApi = ReturnType<typeof createBuildCatalogApi>;
+
+/** 行条件按数据集生效，列拒绝项按账号生效，写入时验证表单展示的构建。 */
+export type PolicyAttribute = 'DEPARTMENT_IDS' | 'STORE_IDS';
+export type DatasetPolicy = {
+  rowConditions: { columnName: string; attribute: PolicyAttribute }[];
+  columnDenials: { accountId: string; columnName: string }[];
+};
+const ASSETS_PATH = '/assets';
+const POLICY_PATH = '/query-policy';
+const DATASET = 'DATASET';
+const PUT = 'PUT';
+const DELETE = 'DELETE';
+
+export function createDatasetPolicyApi(fetcher?: Fetcher) {
+  const request = createHttpClient(fetcher);
+  const path = (assetId: string) => ASSETS_PATH + '/' + segment(assetId) + POLICY_PATH;
+  return {
+    async dataset(buildId: string, nodeId: string) {
+      // 当前部署成员可能已切换；唯一匹配构建及节点后才能读写稳定资产。
+      const assets =
+        await request<{ assetId: string; buildId: string | null; nodeId: string; kind: string }[]>(
+          ASSETS_PATH,
+        );
+      const matches = assets.filter(
+        (asset) => asset.kind === DATASET && asset.buildId === buildId && asset.nodeId === nodeId,
+      );
+      if (matches.length !== 1) throw Error('该数据集未在当前生效构建中唯一登记。');
+      return matches[0].assetId;
+    },
+    get: (id: string) => request<DatasetPolicy>(path(id)),
+    replace: (id: string, buildId: string, policy: DatasetPolicy) =>
+      request<DatasetPolicy>(path(id), {
+        method: PUT,
+        body: JSON.stringify({
+          buildId,
+          rowConditions: policy.rowConditions,
+          columnDenials: policy.columnDenials,
+        }),
+      }),
+    clear: (id: string) => request<void>(path(id), { method: DELETE }),
+  };
+}

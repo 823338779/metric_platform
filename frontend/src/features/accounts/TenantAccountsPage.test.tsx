@@ -53,3 +53,43 @@ it('creates a read-only account using the current manager session', async () => 
   fireEvent.click(screen.getByRole('button', { name: '新建账号' }));
   expect((screen.getByLabelText('初始密码') as HTMLInputElement).value).toBe('');
 });
+
+it.each([
+  ['owner', '我的查询属性'],
+  ['reader-id', '查询属性'],
+])('编辑账号 %s 的门店属性并重新读取保留前导零的值', async (accountId, label) => {
+  saveAuthSession({
+    accessToken: 'fixture',
+    tokenType: 'Bearer',
+    expiresIn: 3600,
+    identity: {
+      identityId: 'owner',
+      subject: 'owner',
+      displayName: '管理者',
+      authVersion: 1,
+      role: 'TENANT_MANAGER',
+      tenant_id: 'tn',
+    },
+  });
+  let stored = { departmentIds: ['D'], storeIds: [] as string[] };
+  const fetcher = vi.fn(async (url: string, init: RequestInit) => {
+    if (url.endsWith('/accounts')) return Response.json([{ id: 'reader-id', username: '读者' }]);
+    if (url.endsWith('/' + accountId + '/attributes')) {
+      if (init.method === 'PUT') stored = JSON.parse(init.body as string);
+      return Response.json(stored);
+    }
+    return Response.json([]);
+  });
+  vi.stubGlobal('fetch', fetcher);
+  render(<TenantAccountsPage />);
+  fireEvent.click(await screen.findByRole('button', { name: label }));
+  fireEvent.change(await screen.findByLabelText('门店 ID（每行一个）'), {
+    target: { value: '00101\n102' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: '保存属性' }));
+  await screen.findByText('属性已保存');
+  expect(stored).toEqual({ departmentIds: ['D'], storeIds: ['00101', '102'] });
+  fireEvent.click(screen.getByRole('button', { name: /关\s*闭/ }));
+  fireEvent.click(screen.getByRole('button', { name: label }));
+  expect(await screen.findByDisplayValue(/00101/)).toBeTruthy();
+});

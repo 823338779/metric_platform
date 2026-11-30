@@ -10,6 +10,8 @@ import {
 } from '@ant-design/icons';
 import { useEffect, useRef, useState } from 'react';
 import { ApiProblem } from '../../api/httpClient';
+import { getAuthSession } from '../../api/auth';
+import { DatasetPolicyButton } from './DatasetPolicyEditor';
 import { metricPlatformApi, type MetricPlatformApi } from '../../api/metricPlatformApi';
 import type {
   DbtLineage,
@@ -223,6 +225,18 @@ export function DbtResourceDetail({
             </p>
           </div>
           <Space>
+            {presentation?.buildId === buildId &&
+              presentation.resourceId === resourceId &&
+              presentation.queryable &&
+              physicalKinds.has(presentation.kind) &&
+              getAuthSession()?.identity.role === 'TENANT_MANAGER' && (
+                <DatasetPolicyButton
+                  key={JSON.stringify([buildId, resourceId])}
+                  buildId={buildId}
+                  nodeId={resourceId}
+                  columns={presentation.policyColumns}
+                />
+              )}
             {presentation?.queryable && physicalKinds.has(presentation.kind) && (
               <Button
                 type="primary"

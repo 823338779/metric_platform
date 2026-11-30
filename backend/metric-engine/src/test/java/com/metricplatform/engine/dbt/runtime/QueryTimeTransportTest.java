@@ -36,7 +36,14 @@ class QueryTimeTransportTest {
         server.createContext(
                 "/",
                 e -> {
-                    received.set(mapper.readTree(e.getRequestBody()));
+                    var body = mapper.readTree(e.getRequestBody());
+                    if (body.has("query")) {
+                        assertThat(body.path("policy").path("buildId").asText())
+                                .isEqualTo(build.toString());
+                        assertThat(body.path("policy").path("rowRules").isArray()).isTrue();
+                        assertThat(body.path("policy").path("columnRules").isArray()).isTrue();
+                    }
+                    received.set(body.has("query") ? body.get("query") : body);
                     path.set(e.getRequestURI().toString());
                     var bytes =
                             ("{\"buildId\":\""
@@ -77,7 +84,13 @@ class QueryTimeTransportTest {
                                 100,
                                 null,
                                 null);
-                client.query(build, request);
+                if (mode == QueryMode.QUERY)
+                    client.queryMetrics(
+                            build,
+                            request,
+                            new com.metricplatform.catalog.BuildContracts.DatasetPolicyContext(
+                                    build, List.of(), List.of()));
+                else client.query(build, request);
                 assertThat(received.get()).isEqualTo(mapper.valueToTree(request));
                 assertThat(received.get().has("buildId")).isFalse();
                 assertThat(received.get().has("idempotencyKey")).isFalse();

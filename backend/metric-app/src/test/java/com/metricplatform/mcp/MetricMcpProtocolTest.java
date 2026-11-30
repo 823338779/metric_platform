@@ -71,6 +71,7 @@ class MetricMcpProtocolTest {
     @MockitoBean PlatformAuthenticationService authentication;
     @MockitoBean QueryEnvironmentResolver environments;
     @MockitoBean BuildGateway gateway;
+    @MockitoBean com.metricplatform.catalog.DatasetPolicyResolver policies;
     @MockitoBean AssetAccessService access;
     @MockitoBean AssetOwnership ownership;
     @MockitoBean AssetGrantRepository grants;
@@ -347,35 +348,37 @@ class MetricMcpProtocolTest {
         when(access.dimensionChoices(eq(build), any()))
                 .thenReturn(new AvailableDimensionsView(build, List.of(name), List.of(option)));
         when(access.check(eq(build), any())).thenAnswer(i -> i.getArgument(1));
-        when(gateway.query(eq(build), any()))
-                .thenAnswer(
-                        i -> {
-                            QueryRequest request = i.getArgument(1);
-                            int index =
-                                    switch (request.mode()) {
-                                        case DIMENSION_VALUES -> 4;
-                                        case EXPLAIN -> 6;
-                                        case QUERY -> request.filters() == null ? 5 : 7;
-                                        default -> throw new AssertionError();
-                                    };
-                            var body = examples.get(index).at("/result/structuredContent");
-                            return new ResultPage(
-                                    build,
-                                    request.mode(),
-                                    body.path("commitSha").textValue(),
-                                    scope.businessTimezone(),
-                                    JSON.convertValue(
-                                            body.get("normalizedTimeRange"),
-                                            new TypeReference<Map<String, String>>() {}),
-                                    body.path("sql").textValue(),
-                                    JSON.convertValue(
-                                            body.get("columns"),
-                                            new TypeReference<List<Map<String, Object>>>() {}),
-                                    JSON.convertValue(
-                                            body.get("rows"),
-                                            new TypeReference<List<List<Object>>>() {}),
-                                    body.path("resultTruncated").booleanValue());
-                        });
+        when(policies.resolve(eq(build), any()))
+                .thenReturn(new DatasetPolicyContext(build, List.of(), List.of()));
+        org.mockito.stubbing.Answer<ResultPage> queryResult =
+                i -> {
+                    QueryRequest request = i.getArgument(1);
+                    int index =
+                            switch (request.mode()) {
+                                case DIMENSION_VALUES -> 4;
+                                case EXPLAIN -> 6;
+                                case QUERY -> request.filters() == null ? 5 : 7;
+                                default -> throw new AssertionError();
+                            };
+                    var body = examples.get(index).at("/result/structuredContent");
+                    return new ResultPage(
+                            build,
+                            request.mode(),
+                            body.path("commitSha").textValue(),
+                            scope.businessTimezone(),
+                            JSON.convertValue(
+                                    body.get("normalizedTimeRange"),
+                                    new TypeReference<Map<String, String>>() {}),
+                            body.path("sql").textValue(),
+                            JSON.convertValue(
+                                    body.get("columns"),
+                                    new TypeReference<List<Map<String, Object>>>() {}),
+                            JSON.convertValue(
+                                    body.get("rows"), new TypeReference<List<List<Object>>>() {}),
+                            body.path("resultTruncated").booleanValue());
+                };
+        when(gateway.query(eq(build), any())).thenAnswer(queryResult);
+        when(gateway.queryMetrics(eq(build), any(), any())).thenAnswer(queryResult);
         var repository = "https://git.example.test/analytics/metrics.git";
         var production =
                 new QueryEnvironmentResolver.Source(
@@ -668,28 +671,31 @@ class MetricMcpProtocolTest {
                 .thenAnswer(a -> authorization.dimensionChoices(build, a.getArgument(1)));
         when(access.check(eq(build), any()))
                 .thenAnswer(a -> authorization.check(build, a.getArgument(1)));
-        when(gateway.query(eq(build), any()))
-                .thenAnswer(
-                        inv -> {
-                            QueryRequest body = inv.getArgument(1);
-                            var rows =
-                                    body.mode() == QueryMode.DIMENSION_VALUES
-                                            ? List.<List<Object>>of(List.of("EAST"))
-                                            : List.<List<Object>>of(List.of("官网", 12));
-                            var range = new HashMap<String, String>();
-                            range.put("startTime", null);
-                            range.put("endTime", null);
-                            return new ResultPage(
-                                    build,
-                                    body.mode(),
-                                    "abc",
-                                    "Asia/Shanghai",
-                                    range,
-                                    null,
-                                    List.of(),
-                                    rows,
-                                    false);
-                        });
+        when(policies.resolve(eq(build), any()))
+                .thenReturn(new DatasetPolicyContext(build, List.of(), List.of()));
+        org.mockito.stubbing.Answer<ResultPage> queryResult =
+                inv -> {
+                    QueryRequest body = inv.getArgument(1);
+                    var rows =
+                            body.mode() == QueryMode.DIMENSION_VALUES
+                                    ? List.<List<Object>>of(List.of("EAST"))
+                                    : List.<List<Object>>of(List.of("官网", 12));
+                    var range = new HashMap<String, String>();
+                    range.put("startTime", null);
+                    range.put("endTime", null);
+                    return new ResultPage(
+                            build,
+                            body.mode(),
+                            "abc",
+                            "Asia/Shanghai",
+                            range,
+                            null,
+                            List.of(),
+                            rows,
+                            false);
+                };
+        when(gateway.query(eq(build), any())).thenAnswer(queryResult);
+        when(gateway.queryMetrics(eq(build), any(), any())).thenAnswer(queryResult);
         when(graph.read(any())).thenThrow(new IllegalStateException("图库暂不可用"));
         try (var client = client(tenant)) {
             var base =
@@ -755,7 +761,7 @@ class MetricMcpProtocolTest {
             assertThat(result.at("/appliedQuery/orderBy/0/direction").asText()).isEqualTo("DESC");
             assertThat(result.at("/appliedQuery/limit").intValue()).isEqualTo(3);
             verify(gateway)
-                    .query(
+                    .queryMetrics(
                             eq(build),
                             argThat(
                                     q ->
@@ -766,15 +772,18 @@ class MetricMcpProtocolTest {
                                                                     q.orderBy()
                                                                             .getFirst()
                                                                             .direction()
-                                                                            .toString())));
+                                                                            .toString())),
+                            any());
             var auditedReader = authentication.authenticate(tenant).identityId();
-            verify(audit, times(2)).record(any(), eq(build), eq(auditedReader));
+            verify(audit, times(2))
+                    .record(any(), eq(build), eq(auditedReader), anyString(), eq("SUCCEEDED"));
             var invalid = new HashMap<>(request);
             invalid.put("groupBy", List.of(Map.of("optionId", channel.assetId().toString())));
             assertForbidden(client, invalid);
             when(grants.members(eq(build), any())).thenReturn(List.of(metric, region));
             assertForbidden(client, request);
-            verify(gateway, times(2)).query(eq(build), any());
+            verify(gateway).query(eq(build), any());
+            verify(gateway).queryMetrics(eq(build), any(), any());
         }
     }
 

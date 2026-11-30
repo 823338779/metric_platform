@@ -302,6 +302,86 @@ paths:
         '401': {description: 登录令牌无效}
         '403': {description: 需要租户管理者权限}
         '409': {description: 登录名已占用}
+  /api/v1/tenant/accounts/{userId}/attributes:
+    parameters:
+      - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      summary: 租户管理者读取账号部门和门店集合
+      operationId: getAccountAttributes
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: 当前账号部门和门店集合
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccountQueryAttributes'}
+        '401': {description: 登录令牌无效}
+        '403': {description: 需要租户管理者权限}
+        '404': {description: 本租户未找到指定账号或数据集}
+    put:
+      summary: 租户管理者原子替换账号部门和门店集合
+      operationId: replaceAccountAttributes
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AccountQueryAttributes'}
+      responses:
+        '200':
+          description: 当前账号部门和门店集合
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccountQueryAttributes'}
+        '401': {description: 登录令牌无效}
+        '403': {description: 需要租户管理者权限}
+        '404': {description: 本租户未找到指定账号或数据集}
+        '422': {description: 参数或物理字段无效，本次替换整体回滚}
+  /api/v1/assets/{assetId}/query-policy:
+    parameters:
+      - {name: assetId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      summary: 租户管理者读取数据集的行条件与账号列拒绝规则
+      operationId: getDatasetQueryPolicy
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: 当前数据集的行条件与账号列拒绝规则
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DatasetQueryPolicy'}
+        '401': {description: 登录令牌无效}
+        '403': {description: 需要租户管理者权限}
+        '404': {description: 本租户未找到指定账号或数据集}
+    put:
+      summary: 租户管理者原子替换数据集的行条件与账号列拒绝规则
+      operationId: replaceDatasetQueryPolicy
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReplaceDatasetQueryPolicy'}
+      responses:
+        '200':
+          description: 当前数据集的行条件与账号列拒绝规则
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DatasetQueryPolicy'}
+        '401': {description: 登录令牌无效}
+        '403': {description: 需要租户管理者权限}
+        '404': {description: 本租户未找到指定账号或数据集}
+        '409': {description: 构建已切换或资产不属于该构建}
+        '422': {description: 参数或物理字段无效，本次替换整体回滚}
+    delete:
+      summary: 租户管理者清空数据集的行条件与账号列拒绝规则
+      operationId: deleteDatasetQueryPolicy
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: 已清除全部规则，包括已失效的字段}
+        '401': {description: 登录令牌无效}
+        '403': {description: 需要租户管理者权限}
+        '404': {description: 本租户未找到指定账号或数据集}
   /api/v1/tenant/accounts/{userId}/agent-tokens:
     parameters:
       - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
@@ -1157,6 +1237,11 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+              examples:
+                unresolved:
+                  value: {type: 'about:blank', title: 'Unprocessable Entity', status: 422, code: DATASET_POLICY_UNRESOLVED, detail: '无法根据构建字段和账号属性验证数据集权限', retryable: false}
+                unverifiable:
+                  value: {type: 'about:blank', title: 'Unprocessable Entity', status: 422, code: DATASET_POLICY_UNVERIFIABLE, detail: '无法验证本次查询的数据集权限', retryable: false}
         '401':
           description: 平台错误包装保留服务业务诊断
           content:
@@ -1169,6 +1254,9 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+              examples:
+                columnDenied:
+                  value: {type: 'about:blank', title: 'Forbidden', status: 403, code: COLUMN_ACCESS_DENIED, detail: '无权限使用指标查询字段', retryable: false}
         '404':
           description: 平台错误包装保留服务业务诊断
           content:
@@ -1608,6 +1696,41 @@ components:
         code: {type: string}
         references: {type: array, items: {$ref: '#/components/schemas/OntologyReference'}}
         retryable: {type: boolean}
+    AccountQueryAttributes:
+      type: object
+      description: 两组 ID 均为完整集合，空数组清空对应范围。保留字符 ID 的前导零。
+      required: [departmentIds, storeIds]
+      properties:
+        departmentIds: {type: array, items: {type: string, minLength: 1}}
+        storeIds: {type: array, items: {type: string, minLength: 1}}
+    DatasetQueryPolicy:
+      type: object
+      description: 行条件同时满足，账号对应属性为空时该表不返回行。列拒绝作用于指定账号的业务查询。
+      required: [rowConditions, columnDenials]
+      properties:
+        rowConditions:
+          type: array
+          items:
+            type: object
+            required: [columnName, attribute]
+            properties:
+              columnName: {type: string, description: 物理列的精确名称}
+              attribute: {type: string, enum: [DEPARTMENT_IDS, STORE_IDS]}
+        columnDenials:
+          type: array
+          items:
+            type: object
+            required: [accountId, columnName]
+            properties:
+              accountId: {type: string, format: uuid, description: 本租户账号，可为管理者本人}
+              columnName: {type: string}
+    ReplaceDatasetQueryPolicy:
+      allOf:
+      - {$ref: '#/components/schemas/DatasetQueryPolicy'}
+      - type: object
+        required: [buildId]
+        properties:
+          buildId: {type: string, format: uuid, description: 表单展示时已部署的构建}
     AssetAccess:
       type: object
       required: [assetId, ownerId, target, kind, nodeId, dimensionName, name, selector, buildId, granted]
@@ -2303,6 +2426,10 @@ components:
           anyOf:
           - $ref: '#/components/schemas/ResourceSourceView'
           - type: 'null'
+        policyColumns:
+          description: 此构建封存的物理列名到类型映射，未取得完整清单时为空
+          type: [object, 'null']
+          additionalProperties: {type: string}
       required:
       - buildId
       - resourceId

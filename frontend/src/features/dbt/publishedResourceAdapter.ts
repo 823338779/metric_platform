@@ -212,8 +212,10 @@ export function publishedResourceAdapter(api: BuildCatalogApi) {
       id: string,
       buildId: string,
     ): Promise<DbtResourcePresentation> {
-      const value = nativeResource(id, (await resource(project, id, buildId)).resource);
+      const detail = await resource(project, id, buildId);
+      const value = nativeResource(id, detail.resource);
       return {
+        policyColumns: detail.policyColumns,
         buildId,
         resourceId: id,
         kind: value.kind,

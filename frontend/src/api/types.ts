@@ -43,6 +43,8 @@ export type DbtLineage = {
   dependencies: { upstreamResourceId: string; downstreamResourceId: string; kind: string }[];
 };
 export type DbtResourcePresentation = {
+  /** 同一固定构建封存的物理字段；用于数据集策略编辑。 */
+  policyColumns?: Record<string, string> | null;
   buildId: UUID;
   resourceId: string;
   kind: string;

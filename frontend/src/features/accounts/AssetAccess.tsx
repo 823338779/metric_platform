@@ -17,6 +17,7 @@ import {
 import { createHttpClient } from '../../api/httpClient';
 import type { DeploymentKey } from '../../api/buildCatalogApi';
 import { AgentAccessTokens } from './AgentAccessTokens';
+import { AccountAttributesButton } from './AccountAttributes';
 
 const ACCOUNTS = '/tenant/accounts',
   ASSETS = '/assets';
@@ -216,6 +217,7 @@ function AccountGrants({ account }: { account: Account }) {
         Agent 访问令牌
       </Button>
       {showTokens && <AgentAccessTokens accountId={account.id} />}
+      <AccountAttributesButton accountId={account.id} label="查询属性" />
       <div className="grant-heading">
         <div>
           <h3>资产权限</h3>

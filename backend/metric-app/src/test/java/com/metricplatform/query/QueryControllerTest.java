@@ -39,6 +39,7 @@ class QueryControllerTest {
     @Autowired TenantFixtureMapper tenants;
     @Autowired MockMvc mvc;
     @MockitoBean BuildGateway gateway;
+    @MockitoBean com.metricplatform.catalog.DatasetPolicyResolver policies;
     @MockitoBean EnvironmentBuildGateway environmentBuilds;
     @MockitoBean PlatformAuthenticationService authentication;
     private final UUID build = UUID.randomUUID(), query = UUID.randomUUID();
@@ -108,6 +109,8 @@ class QueryControllerTest {
 
     @BeforeEach
     void prepare() {
+        when(policies.resolve(eq(build), any()))
+                .thenReturn(new DatasetPolicyContext(build, List.of(), List.of()));
         var manager = TenantFixture.bind(tenants, ENVIRONMENT_ID, build);
         when(authentication.authenticate("query-test")).thenReturn(manager);
         when(gateway.getBuild(build))
@@ -192,7 +195,9 @@ class QueryControllerTest {
                         List.of(),
                         List.of(),
                         false);
-        when(gateway.query(build, request)).thenReturn(view);
+        if (mode == QueryMode.QUERY)
+            when(gateway.queryMetrics(eq(build), eq(request), any())).thenReturn(view);
+        else when(gateway.query(build, request)).thenReturn(view);
         mvc.perform(
                         post(ROOT + "/builds/" + build + "/queries")
                                 .header(AUTH, TOKEN)
@@ -204,7 +209,8 @@ class QueryControllerTest {
                 .andExpect(jsonPath("$.queryId").doesNotExist())
                 .andExpect(jsonPath("$.mode").value(mode.name()));
         verify(environmentBuilds).getBuild(build);
-        verify(gateway).query(build, request);
+        if (mode == QueryMode.QUERY) verify(gateway).queryMetrics(eq(build), eq(request), any());
+        else verify(gateway).query(build, request);
         verifyNoMoreInteractions(gateway);
         verifyNoMoreInteractions(environmentBuilds);
     }
@@ -253,7 +259,7 @@ class QueryControllerTest {
 
     @Test
     void queryRowLimitRemainsIndependentOfResultPageSize() throws Exception {
-        when(gateway.query(eq(build), any()))
+        when(gateway.queryMetrics(eq(build), any(), any()))
                 .thenReturn(
                         new ResultPage(
                                 build,
@@ -275,12 +281,12 @@ class QueryControllerTest {
                                         "metrics":["revenue"],"limit":1000}
                                         """))
                 .andExpect(status().isOk());
-        verify(gateway).query(eq(build), argThat(request -> request.limit() == 1000));
+        verify(gateway).queryMetrics(eq(build), argThat(request -> request.limit() == 1000), any());
     }
 
     @Test
     void filterDecimalAndBigintAreNotRoundedByBffParsing() throws Exception {
-        when(gateway.query(eq(build), any()))
+        when(gateway.queryMetrics(eq(build), any(), any()))
                 .thenReturn(
                         new ResultPage(
                                 build,
@@ -301,7 +307,7 @@ class QueryControllerTest {
                                 .content(body))
                 .andExpect(status().isOk());
         var captured = org.mockito.ArgumentCaptor.forClass(QueryRequest.class);
-        verify(gateway).query(eq(build), captured.capture());
+        verify(gateway).queryMetrics(eq(build), captured.capture(), any());
         assertThat(captured.getValue().filters().get(0).value().toString())
                 .isEqualTo("1234567890.123456789");
         assertThat(captured.getValue().filters().get(1).value().toString())
@@ -312,7 +318,7 @@ class QueryControllerTest {
     @CsvSource({"422,INVALID_DIMENSION_OPTION,false", "503,EXECUTION_ENVIRONMENT_UNAVAILABLE,true"})
     void synchronousFailureRemainsStructured(int status, String code, boolean retryable)
             throws Exception {
-        when(gateway.query(eq(build), any()))
+        when(gateway.queryMetrics(eq(build), any(), any()))
                 .thenThrow(
                         new BuildGateway.Failure(
                                 status,

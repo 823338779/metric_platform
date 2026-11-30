@@ -38,6 +38,32 @@ class HttpBuildGatewayTest {
         }
     }
 
+    @Test
+    void metricColumnDenialRetainsBusinessStatus() throws Exception {
+        var server =
+                server(
+                        new ArrayList<>(),
+                        403,
+                        "{\"error\":{\"code\":\"COLUMN_ACCESS_DENIED\",\"message\":\"private detail\",\"retryable\":false}}");
+        try {
+            var input =
+                    mapper.readValue(
+                            "{\"mode\":\"QUERY\",\"metrics\":[\"sales\"]}", QueryRequest.class);
+            var policy = new DatasetPolicyContext(BUILD, List.of(), List.of());
+            assertThatThrownBy(() -> client(server).queryMetrics(BUILD, input, policy))
+                    .isInstanceOfSatisfying(
+                            BuildGateway.Failure.class,
+                            failure -> {
+                                assertThat(failure.status()).isEqualTo(403);
+                                assertThat(failure.error().code())
+                                        .isEqualTo("COLUMN_ACCESS_DENIED");
+                                assertThat(failure.getMessage()).doesNotContain("private detail");
+                            });
+        } finally {
+            server.stop(0);
+        }
+    }
+
     private static final UUID BUILD = UUID.fromString("12345678-1234-4234-8234-123456789abc");
     private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
 
@@ -352,21 +378,26 @@ class HttpBuildGatewayTest {
         }
         var server = server(new ArrayList<>(), 200, response.toString());
         try {
+            var request =
+                    new QueryRequest(
+                            mode,
+                            List.of("revenue"),
+                            List.of(),
+                            List.of(),
+                            null,
+                            null,
+                            List.of(),
+                            100,
+                            null,
+                            null);
+            var gateway = client(server);
             var result =
-                    client(server)
-                            .query(
+                    mode == QueryMode.QUERY
+                            ? gateway.queryMetrics(
                                     BUILD,
-                                    new QueryRequest(
-                                            mode,
-                                            List.of("revenue"),
-                                            List.of(),
-                                            List.of(),
-                                            null,
-                                            null,
-                                            List.of(),
-                                            100,
-                                            null,
-                                            null));
+                                    request,
+                                    new DatasetPolicyContext(BUILD, List.of(), List.of()))
+                            : gateway.query(BUILD, request);
             assertThat(result.buildId()).isEqualTo(BUILD);
             if (mode == QueryMode.EXPLAIN) assertThat(result.sql()).isEqualTo("select 1");
             else

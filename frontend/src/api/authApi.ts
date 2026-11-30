@@ -1,5 +1,5 @@
 import { getAccessToken, type AuthIdentity, type AuthSession } from './auth';
-import { ApiProblem, type Fetcher } from './httpClient';
+import { ApiProblem, createHttpClient, type Fetcher } from './httpClient';
 import type { ProblemDetails } from './types';
 
 const baseUrl = '/api/v1';
@@ -43,3 +43,21 @@ export function createAuthApi(fetcher: Fetcher = fetch) {
 }
 
 export const authApi = createAuthApi();
+
+/** 管理者维护账号有权用于行条件匹配的属性值；以原文保存前导零。 */
+export type AccountAttributes = { departmentIds: string[]; storeIds: string[] };
+export type PolicyAccount = { id: string; username: string };
+const ACCOUNTS_PATH = '/tenant/accounts';
+const ATTRIBUTES = '/attributes';
+const PUT = 'PUT';
+
+export function createAccountPolicyApi(fetcher?: Fetcher) {
+  const request = createHttpClient(fetcher);
+  const path = (id: string) => ACCOUNTS_PATH + '/' + encodeURIComponent(id) + ATTRIBUTES;
+  return {
+    readers: () => request<PolicyAccount[]>(ACCOUNTS_PATH),
+    attributes: (id: string) => request<AccountAttributes>(path(id)),
+    replace: (id: string, body: AccountAttributes) =>
+      request<AccountAttributes>(path(id), { method: PUT, body: JSON.stringify(body) }),
+  };
+}
