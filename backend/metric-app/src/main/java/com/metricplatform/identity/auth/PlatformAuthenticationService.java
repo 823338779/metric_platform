@@ -1,6 +1,8 @@
 package com.metricplatform.identity.auth;
 
 import com.metricplatform.identity.PlatformIdentityRepository;
+import com.metricplatform.identity.PlatformIdentityRepository.AgentCredential;
+import com.metricplatform.identity.PlatformIdentityRepository.Token;
 import com.metricplatform.identity.TenantScope;
 import com.metricplatform.identity.api.IdentityDtos.AuthTokenRequest;
 import com.metricplatform.identity.api.IdentityDtos.AuthTokenResponse;
@@ -28,6 +30,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class PlatformAuthenticationService {
     private static final String UNKNOWN_ACCOUNT_FAILURE = "登录失败：无法确定账号所属租户";
     private static final String ACTIVE = "ACTIVE", BEARER = "Bearer";
+    private static final String AGENT_PREFIX = "mpat_";
+    private static final int AGENT_TOKEN_LENGTH = 48;
     private final PlatformIdentityProperties properties;
     private final LoginRateLimiter rateLimiter;
     private final PasswordEncoder passwordEncoder;
@@ -98,7 +102,8 @@ public class PlatformAuthenticationService {
         identities.saveToken(
                 hash(rawToken), tokenId, user.id(), user.authVersion(), now, expiresAt);
 
-        PlatformPrincipal principal = principal(user, tokenId);
+        PlatformPrincipal principal =
+                principal(user, new Token(tokenId, user.id(), user.authVersion()));
         return new AuthTokenResponse(
                 rawToken, BEARER, properties.getTokenTtl().toSeconds(), summary(principal));
     }
@@ -110,16 +115,26 @@ public class PlatformAuthenticationService {
         }
         Instant now = clock.instant();
         String tokenHash = hash(rawToken);
+        // 静态凭据与历史登录值使用不同格式及存储路径。
+        boolean agent =
+                rawToken.length() == AGENT_TOKEN_LENGTH && rawToken.startsWith(AGENT_PREFIX);
         String tenant = TenantScope.current();
-        if (tenant == null) tenant = identities.findTokenTenant(tokenHash, now);
+        if (tenant == null)
+            tenant =
+                    agent
+                            ? identities.findAgentTokenTenant(tokenHash, now)
+                            : identities.findTokenTenant(tokenHash, now);
         if (tenant == null) throw invalidCredentials();
         try (var scope = TenantScope.open(tenant)) {
-            return authenticateInTenant(tokenHash, now);
+            return authenticateInTenant(tokenHash, now, agent);
         }
     }
 
-    private PlatformPrincipal authenticateInTenant(String tokenHash, Instant now) {
-        var token = identities.findToken(tokenHash, now);
+    private PlatformPrincipal authenticateInTenant(String tokenHash, Instant now, boolean agent) {
+        Token token =
+                agent
+                        ? identities.findAgentToken(tokenHash, now)
+                        : identities.findToken(tokenHash, now);
         if (token == null) throw invalidCredentials();
 
         PlatformIdentityRepository.User user = identities.findById(token.identityId());
@@ -128,7 +143,16 @@ public class PlatformAuthenticationService {
                 || user.authVersion() != token.authVersion()) {
             throw invalidCredentials();
         }
-        return principal(user, token.id());
+        PlatformPrincipal principal = principal(user, token);
+        if (agent && principal.manager()) throw invalidCredentials();
+        return principal;
+    }
+
+    /** 仅由已校验本租户只读账号的签发流程调用。 */
+    public String createAgentCredential(AgentCredential credential, long authVersion) {
+        String rawToken = AGENT_PREFIX + newToken();
+        identities.saveAgentCredential(credential, hash(rawToken), authVersion);
+        return rawToken;
     }
 
     public IdentitySummary summary(PlatformPrincipal principal) {
@@ -151,19 +175,21 @@ public class PlatformAuthenticationService {
         }
     }
 
-    private PlatformPrincipal principal(PlatformIdentityRepository.User user, UUID credentialId) {
+    private PlatformPrincipal principal(PlatformIdentityRepository.User user, Token token) {
         // 始终读取当前归属，旧令牌不能延续迁移前的权限。
         var membership = identities.membership(user.id());
         return new PlatformPrincipal(
                 user.id(),
                 user.username(),
                 user.displayName(),
-                credentialId,
+                token.id(),
                 user.authVersion(),
                 membership.tenantId(),
                 membership.manager()
                         ? PlatformPrincipal.Role.TENANT_MANAGER
-                        : PlatformPrincipal.Role.READ_ONLY);
+                        : PlatformPrincipal.Role.READ_ONLY,
+                token.credentialType(),
+                token.expiresAt());
     }
 
     private String newToken() {

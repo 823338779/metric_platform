@@ -16,6 +16,7 @@ import {
 } from '@ant-design/icons';
 import { createHttpClient } from '../../api/httpClient';
 import type { DeploymentKey } from '../../api/buildCatalogApi';
+import { AgentAccessTokens } from './AgentAccessTokens';
 
 const ACCOUNTS = '/tenant/accounts',
   ASSETS = '/assets';
@@ -160,6 +161,7 @@ const ASSET_ICON = {
 };
 
 function AccountGrants({ account }: { account: Account }) {
+  const [showTokens, setShowTokens] = useState(false);
   const [kind, setKind] = useState<(typeof ASSET_FILTERS)[number]>('ALL');
   const [refresh, setRefresh] = useState(0);
   const [saving, setSaving] = useState('');
@@ -206,6 +208,14 @@ function AccountGrants({ account }: { account: Account }) {
           </p>
         </div>
       </header>
+      <Button
+        type="default"
+        onClick={() => setShowTokens((current) => !current)}
+        aria-expanded={showTokens}
+      >
+        Agent 访问令牌
+      </Button>
+      {showTokens && <AgentAccessTokens accountId={account.id} />}
       <div className="grant-heading">
         <div>
           <h3>资产权限</h3>

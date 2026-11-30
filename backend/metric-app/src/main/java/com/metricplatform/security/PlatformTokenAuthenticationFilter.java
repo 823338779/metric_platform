@@ -16,6 +16,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Component
 public final class PlatformTokenAuthenticationFilter extends OncePerRequestFilter {
     private static final String PREFIX = "Bearer ";
+    private static final String AGENT_MCP = "/api/mcp", SELF = "/api/v1/auth/me", GET = "GET";
 
     private final PlatformAuthenticationService authentication;
 
@@ -34,6 +35,14 @@ public final class PlatformTokenAuthenticationFilter extends OncePerRequestFilte
             try {
                 PlatformPrincipal principal =
                         authentication.authenticate(header.substring(PREFIX.length()).trim());
+                // 静态凭据只授予 MCP 与本人身份验证入口。
+                String path = request.getRequestURI().substring(request.getContextPath().length());
+                if (principal.agentAccess()
+                        && !AGENT_MCP.equals(path)
+                        && !(GET.equals(request.getMethod()) && SELF.equals(path))) {
+                    response.sendError(HttpServletResponse.SC_FORBIDDEN);
+                    return;
+                }
                 SecurityContextHolder.getContext()
                         .setAuthentication(
                                 new UsernamePasswordAuthenticationToken(

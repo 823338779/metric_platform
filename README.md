@@ -61,6 +61,12 @@ npm run dev
 
 开发服务器将 `/api` 代理到 `http://localhost:8090`。平台部署需要统一支持执行快照构建及固定构建资源接口的 dbt-service，不依赖 Agent 的运行状态。平台没有协议模式开关，也不会在新接口失败时访问旧业务路径。
 
+## Agent 访问令牌
+
+租户管理者在「账号管理」选中本租户的启用只读账号，打开「Agent 访问令牌」，填写名称并选择到期时间。留空表示永不过期。令牌明文只在签发时展示一次，可复制到 Data Agent 的账号设置。保存的令牌可跨平台和 Agent 服务重启重复使用。需要轮换时，为同一只读身份生成新令牌、在 Agent 替换后撤销旧令牌。
+
+Agent 令牌仅可作为 Bearer 凭据调用 `/api/mcp` 与 `GET /api/v1/auth/me`。平台按对应账号及租户执行现有权限校验，PostgreSQL 保存令牌哈希与元数据。管理员可在列表撤销令牌，后续请求立即失效。
+
 ## 租户开通与资产隔离
 
 运维通过 HTTPS 调用 `POST /api/ops/tenants`，以 `X-Operations-Token` 传入部署注入的 `METRIC_PLATFORM_OPERATIONS_TOKEN`。请求体为 `username`、`password`，成功返回 201 及 `tenant_id`。运维凭据仅在服务端配置。开通失败时检查响应状态，重复登录名返回 409。普通用户只访问平台，部署网络须限制 dbt-service 仅对可信调用方开放。

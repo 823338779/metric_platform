@@ -26,5 +26,9 @@ interface IdentityTenantMapper extends BaseMapper<TenantEntity> {
     @InterceptorIgnore(tenantLine = "true")
     String findTokenTenant(@Param("tokenHash") String tokenHash, @Param("now") Instant now);
 
+    /** Redis 启用时也按 PostgreSQL 的凭据哈希定位静态令牌租户。 */
+    @InterceptorIgnore(tenantLine = "true")
+    String findAgentTokenTenant(@Param("tokenHash") String tokenHash, @Param("now") Instant now);
+
     Membership membership(@Param("accountId") UUID accountId);
 }

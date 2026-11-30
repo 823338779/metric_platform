@@ -18,6 +18,7 @@ import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /** 使用 IService 保存身份、令牌和审计记录，Redis 可用时保存短期令牌。 */
@@ -137,10 +138,76 @@ public class PlatformIdentityStore implements PlatformIdentityRepository {
                 tokens.getOne(
                         new LambdaQueryWrapper<PlatformAccessTokenEntity>()
                                 .eq(PlatformAccessTokenEntity::getTokenHash, tokenHash)
+                                .eq(PlatformAccessTokenEntity::getCredentialType, CredentialType.LOGIN)
                                 .isNull(PlatformAccessTokenEntity::getRevokedAt));
         return token == null || !token.getExpiresAt().isAfter(now)
                 ? null
                 : new Token(token.getId(), token.getIdentityId(), token.getAuthVersion());
+    }
+
+    @Override
+    public void saveAgentCredential(AgentCredential credential, String tokenHash, long authVersion) {
+        // 静态令牌必须在 PostgreSQL 中落库，供管理及逐次撤销校验使用。
+        PlatformAccessTokenEntity token = new PlatformAccessTokenEntity();
+        token.setId(credential.id());
+        token.setIdentityId(credential.identityId());
+        token.setCredentialType(CredentialType.AGENT_ACCESS);
+        token.setName(credential.name());
+        token.setTokenHash(tokenHash);
+        token.setAuthVersion(authVersion);
+        token.setIssuedAt(credential.issuedAt());
+        token.setExpiresAt(credential.expiresAt());
+        tokens.save(token);
+    }
+
+    @Override
+    public String findAgentTokenTenant(String tokenHash, Instant now) {
+        TenantScope.requireUnbound();
+        return tenants.findAgentTokenTenant(tokenHash, now);
+    }
+
+    @Override
+    public Token findAgentToken(String tokenHash, Instant now) {
+        // 在可信租户中再次核对撤销与到期状态。
+        PlatformAccessTokenEntity token = tokens.lambdaQuery()
+                .eq(PlatformAccessTokenEntity::getCredentialType, CredentialType.AGENT_ACCESS)
+                .eq(PlatformAccessTokenEntity::getTokenHash, tokenHash)
+                .isNull(PlatformAccessTokenEntity::getRevokedAt)
+                .and(expiry -> expiry.isNull(PlatformAccessTokenEntity::getExpiresAt)
+                        .or().gt(PlatformAccessTokenEntity::getExpiresAt, now)).one();
+        return token == null ? null : new Token(token.getId(), token.getIdentityId(),
+                token.getAuthVersion(), CredentialType.AGENT_ACCESS, token.getExpiresAt());
+    }
+
+    @Override
+    public List<AgentCredential> listAgentCredentials(UUID identityId) {
+        return tokens.lambdaQuery().eq(PlatformAccessTokenEntity::getIdentityId, identityId)
+                .eq(PlatformAccessTokenEntity::getCredentialType, CredentialType.AGENT_ACCESS)
+                .orderByDesc(PlatformAccessTokenEntity::getIssuedAt, PlatformAccessTokenEntity::getId)
+                .list().stream().map(PlatformIdentityStore::agentCredential).toList();
+    }
+
+    @Override
+    public AgentCredential findAgentCredential(UUID identityId, UUID credentialId) {
+        PlatformAccessTokenEntity token = tokens.lambdaQuery().eq(PlatformAccessTokenEntity::getId, credentialId)
+                .eq(PlatformAccessTokenEntity::getIdentityId, identityId)
+                .eq(PlatformAccessTokenEntity::getCredentialType, CredentialType.AGENT_ACCESS).one();
+        return token == null ? null : agentCredential(token);
+    }
+
+    @Override
+    public boolean revokeAgentCredential(UUID identityId, UUID credentialId, Instant revokedAt) {
+        // 并发撤销只记录一次成功更新。
+        return tokens.lambdaUpdate().eq(PlatformAccessTokenEntity::getId, credentialId)
+                .eq(PlatformAccessTokenEntity::getIdentityId, identityId)
+                .eq(PlatformAccessTokenEntity::getCredentialType, CredentialType.AGENT_ACCESS)
+                .isNull(PlatformAccessTokenEntity::getRevokedAt)
+                .set(PlatformAccessTokenEntity::getRevokedAt, revokedAt).update();
+    }
+
+    private static AgentCredential agentCredential(PlatformAccessTokenEntity token) {
+        return new AgentCredential(token.getId(), token.getIdentityId(), token.getName(),
+                token.getIssuedAt(), token.getExpiresAt(), token.getRevokedAt());
     }
 
     private boolean ownsAccount(UUID identityId) {

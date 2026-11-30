@@ -16,8 +16,19 @@ public interface PlatformIdentityRepository {
             int failedLoginCount,
             Instant lockedUntil) {}
 
+    enum CredentialType { LOGIN, AGENT_ACCESS }
+
     /** 已确认有效的令牌归属。 */
-    record Token(UUID id, UUID identityId, long authVersion) {}
+    record Token(UUID id, UUID identityId, long authVersion, CredentialType credentialType,
+                 Instant expiresAt) {
+        public Token(UUID id, UUID identityId, long authVersion) {
+            this(id, identityId, authVersion, CredentialType.LOGIN, null);
+        }
+    }
+
+    /** 可由租户管理者查看的凭据元数据。 */
+    record AgentCredential(UUID id, UUID identityId, String name,
+                           Instant issuedAt, Instant expiresAt, Instant revokedAt) {}
 
     /** 首次启动时创建的管理员账户字段。 */
     record NewUser(
@@ -66,6 +77,13 @@ public interface PlatformIdentityRepository {
     String findTokenTenant(String tokenHash, Instant now);
 
     Token findToken(String tokenHash, Instant now);
+
+    void saveAgentCredential(AgentCredential credential, String tokenHash, long authVersion);
+    String findAgentTokenTenant(String tokenHash, Instant now);
+    Token findAgentToken(String tokenHash, Instant now);
+    java.util.List<AgentCredential> listAgentCredentials(UUID identityId);
+    AgentCredential findAgentCredential(UUID identityId, UUID credentialId);
+    boolean revokeAgentCredential(UUID identityId, UUID credentialId, Instant revokedAt);
 
     void writeAudit(
             String actorId,

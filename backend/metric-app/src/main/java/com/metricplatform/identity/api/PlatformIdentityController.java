@@ -1,7 +1,9 @@
 package com.metricplatform.identity.api;
 
+import com.metricplatform.identity.api.IdentityDtos.AgentIdentity;
 import com.metricplatform.identity.api.IdentityDtos.AuthTokenRequest;
 import com.metricplatform.identity.api.IdentityDtos.AuthTokenResponse;
+import com.metricplatform.identity.api.IdentityDtos.CredentialSummary;
 import com.metricplatform.identity.api.IdentityDtos.IdentitySummary;
 import com.metricplatform.identity.auth.PlatformAuthenticationService;
 import com.metricplatform.security.PlatformPrincipal;
@@ -33,7 +35,17 @@ public class PlatformIdentityController {
     }
 
     @GetMapping("/me")
-    public IdentitySummary me(@AuthenticationPrincipal PlatformPrincipal principal) {
-        return authentication.summary(principal);
+    public ResponseEntity<?> me(@AuthenticationPrincipal PlatformPrincipal principal) {
+        IdentitySummary identity = authentication.summary(principal);
+        Object response =
+                principal.agentAccess()
+                        ? new AgentIdentity(
+                                identity,
+                                new CredentialSummary(
+                                        principal.credentialType(),
+                                        principal.credentialId(),
+                                        principal.expiresAt()))
+                        : identity;
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(response);
     }
 }

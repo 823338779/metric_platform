@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -32,6 +34,7 @@ class TenantAccountApiTest {
 
     @Autowired MockMvc mvc;
     @Autowired StringRedisTemplate redis;
+    @Autowired PlatformIdentityRepository identities;
     private static final String ACCOUNTS = "/api/v1/tenant/accounts", LOGIN = "/api/v1/auth/token";
     private static final String TOKEN_TENANT_FIELD = "tenant_id";
 
@@ -101,6 +104,117 @@ class TenantAccountApiTest {
                 .put(key, TOKEN_TENANT_FIELD, tenant.equals("tn_99999") ? "tn_99998" : "tn_99999");
         mvc.perform(get("/api/v1/auth/me").header("Authorization", readerToken))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void staticCredentialCanBeUsedRepeatedlyAndRevokedWithRedisEnabled() throws Exception {
+        String manager = account();
+        ObjectMapper json = new ObjectMapper();
+        String tenant =
+                json.readTree(
+                                mvc.perform(
+                                                post("/api/ops/tenants")
+                                                        .header(
+                                                                "X-Operations-Token",
+                                                                "fixture-only")
+                                                        .contentType("application/json")
+                                                        .content(manager))
+                                        .andExpect(status().isCreated())
+                                        .andReturn()
+                                        .getResponse()
+                                        .getContentAsString())
+                        .get("tenant_id")
+                        .asText();
+        String authorization = login(manager, tenant, "TENANT_MANAGER");
+        String reader =
+                json.readTree(
+                                mvc.perform(
+                                                post(ACCOUNTS)
+                                                        .header("Authorization", authorization)
+                                                        .contentType("application/json")
+                                                        .content(account()))
+                                        .andExpect(status().isCreated())
+                                        .andReturn()
+                                        .getResponse()
+                                        .getContentAsString())
+                        .get("identityId")
+                        .asText();
+        String path = ACCOUNTS + "/" + reader + "/agent-tokens";
+        mvc.perform(
+                        post(path)
+                                .header("Authorization", authorization)
+                                .contentType("application/json")
+                                .content(
+                                        "{\"name\":\"past\",\"expiresAt\":\"2000-01-01T00:00:00Z\"}"))
+                .andExpect(status().isBadRequest());
+        var issued =
+                json.readTree(
+                        mvc.perform(
+                                        post(path)
+                                                .header("Authorization", authorization)
+                                                .contentType("application/json")
+                                                .content("{\"name\":\"agent\",\"expiresAt\":null}"))
+                                .andExpect(status().isCreated())
+                                .andExpect(header().string("Cache-Control", "no-store"))
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString());
+        String token = issued.get("accessToken").asText();
+        String credentialId = issued.path("token").path("id").asText();
+        assertThat(token).startsWith("mpat_");
+        String bearer = "Bearer " + token;
+        mvc.perform(get("/api/v1/auth/me").header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.identityId").value(reader))
+                .andExpect(jsonPath("$.credential.type").value("AGENT_ACCESS"))
+                .andExpect(jsonPath("$.credential.id").value(credentialId));
+        mvc.perform(get("/api/v1/auth/me").header("Authorization", bearer))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/assets").header("Authorization", bearer))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(path).header("Authorization", authorization))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(credentialId))
+                .andExpect(jsonPath("$[0].accessToken").doesNotExist());
+        mvc.perform(delete(path + "/" + credentialId).header("Authorization", authorization))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/auth/me").header("Authorization", bearer))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(delete(path + "/" + credentialId).header("Authorization", authorization))
+                .andExpect(status().isNoContent());
+
+        // 通过可控的查询时间验证到期边界，避免等待系统时钟。
+        Instant expiry = Instant.now().plusSeconds(600).truncatedTo(ChronoUnit.SECONDS);
+        var finite =
+                json.readTree(
+                        mvc.perform(
+                                        post(path)
+                                                .header("Authorization", authorization)
+                                                .contentType("application/json")
+                                                .content(
+                                                        json.createObjectNode()
+                                                                .put("name", "finite")
+                                                                .put("expiresAt", expiry.toString())
+                                                                .toString()))
+                                .andExpect(status().isCreated())
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString());
+        String digest =
+                HexFormat.of()
+                        .formatHex(
+                                MessageDigest.getInstance("SHA-256")
+                                        .digest(
+                                                finite.path("accessToken")
+                                                        .asText()
+                                                        .getBytes(StandardCharsets.UTF_8)));
+        assertThat(identities.findAgentTokenTenant(digest, expiry.minusSeconds(1)))
+                .isEqualTo(tenant);
+        assertThat(identities.findAgentTokenTenant(digest, expiry)).isNull();
+        try (TenantScope scope = TenantScope.open(tenant)) {
+            assertThat(identities.findAgentToken(digest, expiry.minusSeconds(1))).isNotNull();
+            assertThat(identities.findAgentToken(digest, expiry)).isNull();
+        }
     }
 
     private String login(String body, String tenant, String role) throws Exception {

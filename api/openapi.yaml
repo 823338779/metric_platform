@@ -281,6 +281,64 @@ paths:
         '401': {description: 登录令牌无效}
         '403': {description: 需要租户管理者权限}
         '409': {description: 登录名已占用}
+  /api/v1/tenant/accounts/{userId}/agent-tokens:
+    parameters:
+      - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      summary: 列出本租户指定只读账号的 Agent 静态令牌
+      operationId: listAgentAccessTokens
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: 令牌元数据
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/AgentTokenMetadata'}}
+        '401': {description: 登录令牌无效}
+        '403': {description: 需要租户管理者权限}
+        '404': {description: 只读账号不存在}
+    post:
+      summary: 为本租户指定只读账号签发静态 Agent 令牌
+      operationId: issueAgentAccessToken
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 120}
+                expiresAt: {type: [string, 'null'], format: date-time, description: 空值表示永不过期}
+      responses:
+        '201':
+          description: 已签发令牌，明文仅返回一次
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, accessToken]
+                properties:
+                  token: {$ref: '#/components/schemas/AgentTokenMetadata'}
+                  accessToken: {type: string, pattern: '^mpat_[A-Za-z0-9_-]{43}$'}
+        '400': {description: 令牌名称或有效期不合法}
+        '401': {description: 登录令牌无效}
+        '403': {description: 需要租户管理者权限}
+        '404': {description: 已启用的只读账号不存在}
+  /api/v1/tenant/accounts/{userId}/agent-tokens/{tokenId}:
+    parameters:
+      - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: tokenId, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      summary: 撤销本租户指定只读账号的静态 Agent 令牌
+      operationId: revokeAgentAccessToken
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: 令牌已撤销}
+        '401': {description: 登录令牌无效}
+        '403': {description: 需要租户管理者权限}
+        '404': {description: 只读账号或令牌不存在}
   /api/v1/assets:
     get:
       summary: 列出本租户当前已部署资产及本人使用权限
@@ -693,6 +751,7 @@ paths:
   /api/v1/auth/me:
     get:
       summary: Resolve the canonical identity represented by the current token
+      description: 静态 Agent 令牌的响应附带凭据类型、标识和可选的到期时间。
       responses:
         '200':
           description: Effective account identity
@@ -2353,6 +2412,16 @@ components:
           format: password
           writeOnly: true
           maxLength: 1024
+    AgentTokenMetadata:
+      type: object
+      required: [id, identityId, name, issuedAt]
+      properties:
+        id: {type: string, format: uuid}
+        identityId: {type: string, format: uuid}
+        name: {type: string}
+        issuedAt: {type: string, format: date-time}
+        expiresAt: {type: [string, 'null'], format: date-time}
+        revokedAt: {type: [string, 'null'], format: date-time}
     IdentitySummary:
       type: object
       required:
@@ -2365,6 +2434,13 @@ components:
       properties:
         tenant_id: {type: string, pattern: '^tn_[0-9]{5}$'}
         role: {type: string, enum: [TENANT_MANAGER, READ_ONLY]}
+        credential:
+          type: object
+          required: [type, id]
+          properties:
+            type: {type: string, enum: [AGENT_ACCESS]}
+            id: {type: string, format: uuid}
+            expiresAt: {type: [string, 'null'], format: date-time}
         identityId:
           $ref: '#/components/schemas/Uuid'
         subject:

@@ -17,7 +17,14 @@
 
     <select id="findTokenTenant" resultType="string">
         SELECT tenant_id FROM platform_access_token
-        WHERE token_hash = #{tokenHash} AND NOT is_deleted AND revoked_at IS NULL AND expires_at > #{now}
+        WHERE token_hash = #{tokenHash} AND credential_type = 'LOGIN'
+        AND NOT is_deleted AND revoked_at IS NULL AND expires_at > #{now}
+    </select>
+
+    <select id="findAgentTokenTenant" resultType="string">
+        SELECT tenant_id FROM platform_access_token
+        WHERE token_hash = #{tokenHash} AND credential_type = 'AGENT_ACCESS'
+        AND NOT is_deleted AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > #{now})
     </select>
 
     <select id="membership" resultType="com.metricplatform.identity.PlatformIdentityRepository$Membership">
