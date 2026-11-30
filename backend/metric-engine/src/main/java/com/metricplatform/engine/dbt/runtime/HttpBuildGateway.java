@@ -32,6 +32,7 @@ public class HttpBuildGateway implements BuildGateway {
             JSON = "application/json";
     private static final String REPOSITORY = "repository",
             BRANCH = "branchName",
+            VERSION = "version",
             ENVIRONMENT = "environmentId",
             BUILD_STATUS = "buildStatus",
             KEYWORD = "keyword",
@@ -155,21 +156,31 @@ public class HttpBuildGateway implements BuildGateway {
     }
 
     public DeploymentTargetView current(DeploymentKey k, boolean refreshSource) {
-        return call(
-                GET,
-                DEPLOYMENTS
-                        + "/current"
-                        + parameters(
-                                REPOSITORY,
-                                k.repository(),
-                                BRANCH,
-                                k.branchName(),
-                                ENVIRONMENT,
-                                k.environmentId(),
-                                "refreshSource",
-                                refreshSource),
-                null,
-                DeploymentTargetView.class);
+        var node =
+                call(
+                        GET,
+                        DEPLOYMENTS
+                                + "/current"
+                                + parameters(
+                                        REPOSITORY,
+                                        k.repository(),
+                                        BRANCH,
+                                        k.branchName(),
+                                        ENVIRONMENT,
+                                        k.environmentId(),
+                                        "refreshSource",
+                                        refreshSource),
+                        null,
+                        JsonNode.class);
+        // 缺失和 null 不能借由 Java long 的默认值冒充第 0 版指针。
+        var version = node.path(VERSION);
+        if (!version.isIntegralNumber() || !version.canConvertToLong() || version.longValue() < 0)
+            throw invalid();
+        try {
+            return mapper.treeToValue(node, DeploymentTargetView.class);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException exception) {
+            throw invalid();
+        }
     }
 
     public DeploymentPage listDeployments(DeploymentFilter f) {

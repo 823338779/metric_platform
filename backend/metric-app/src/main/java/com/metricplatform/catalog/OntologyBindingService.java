@@ -341,7 +341,11 @@ public class OntologyBindingService {
             var cached =
                     (refresh
                                     ? Optional.<BindingReport>empty()
-                                    : currentReport(scope, active, graph.revision()))
+                                    : currentReport(
+                                            scope,
+                                            active.build(),
+                                            graph.revision(),
+                                            active.version()))
                             .filter(OntologyBindingService::canReuse);
             report =
                     cached.orElseGet(
@@ -365,7 +369,11 @@ public class OntologyBindingService {
                                                     .CONFLICT) throw ex;
                                 }
                                 // 迟到的观察只返回相同部署、图版本和策略下已提交的胜出报告。
-                                return currentReport(scope, active, graph.revision())
+                                return currentReport(
+                                                scope,
+                                                active.build(),
+                                                graph.revision(),
+                                                active.version())
                                         .orElseThrow(OntologyBindingService::revisionConflict);
                             });
             if (policy.active() && store.read(scope).revision() != graph.revision())
@@ -383,13 +391,31 @@ public class OntologyBindingService {
                 : unavailableReport(scope, graph, DEPLOYMENT_CHANGED);
     }
 
-    private Optional<BindingReport> currentReport(Scope scope, Deployment active, long revision) {
-        return store.readReport(scope, active.build(), revision)
+    private Optional<BindingReport> currentReport(
+            Scope scope, UUID build, long revision, long version) {
+        return store.readReport(scope, build, revision)
                 .filter(
                         report ->
                                 report.formatVersion() == 2
-                                        && report.deploymentVersion() == active.version()
+                                        && report.deploymentVersion() == version
                                         && policy.version().equals(report.policyVersion()));
+    }
+
+    /** 只读取可复用证据，不发起仓库探查，也不写回绑定报告。 */
+    public Optional<BindingReport> savedReport(Scope scope, UUID build, long revision) {
+        long version = 0;
+        if (policy.active()) {
+            var target = assets.target(build);
+            if (target == null || !scope.environmentId().equals(target.environmentId()))
+                throw new IllegalStateException("无法核实绑定报告的部署目标");
+            var pointer = deployed.livePointer(target);
+            if (pointer == null || !build.equals(pointer.activeBuildId()))
+                throw QueryEnvironmentResolver.changed();
+            version = pointer.version();
+        }
+        // 管理端可因单项临时错误刷新全图；只读投影沿用各条关系自己的检查结果。
+        return currentReport(scope, build, revision, version)
+                .filter(r -> build.equals(r.buildId()) && r.revision() == revision);
     }
 
     private static boolean canReuse(BindingReport report) {

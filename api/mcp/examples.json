@@ -1,0 +1,932 @@
+{
+  "examples": [
+    {
+      "call": {
+        "name": "list_query_environments",
+        "arguments": {}
+      },
+      "result": {
+        "isError": false,
+        "structuredContent": {
+          "items": [
+            {
+              "environmentId": "00000000-0000-4000-8000-000000000001",
+              "name": "生产",
+              "state": "READY",
+              "activeBuildId": "00000000-0000-4000-8000-000000000011"
+            },
+            {
+              "environmentId": "00000000-0000-4000-8000-000000000002",
+              "name": "测试",
+              "state": "READY",
+              "activeBuildId": "00000000-0000-4000-8000-000000000012"
+            }
+          ]
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"items\":[{\"environmentId\":\"00000000-0000-4000-8000-000000000001\",\"name\":\"生产\",\"state\":\"READY\",\"activeBuildId\":\"00000000-0000-4000-8000-000000000011\"},{\"environmentId\":\"00000000-0000-4000-8000-000000000002\",\"name\":\"测试\",\"state\":\"READY\",\"activeBuildId\":\"00000000-0000-4000-8000-000000000012\"}]}"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "name": "search_metrics",
+        "arguments": {
+          "environmentId": "00000000-0000-4000-8000-000000000001",
+          "keyword": "销售额"
+        }
+      },
+      "result": {
+        "isError": false,
+        "structuredContent": {
+          "scope": {
+            "environmentId": "00000000-0000-4000-8000-000000000001",
+            "environmentName": "生产",
+            "buildId": "00000000-0000-4000-8000-000000000011",
+            "businessTimezone": "Asia/Shanghai"
+          },
+          "items": [
+            {
+              "resourceId": "metric.sample.revenue",
+              "queryName": "revenue",
+              "label": "销售额",
+              "description": null
+            }
+          ],
+          "nextCursor": null
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"scope\":{\"environmentId\":\"00000000-0000-4000-8000-000000000001\",\"environmentName\":\"生产\",\"buildId\":\"00000000-0000-4000-8000-000000000011\",\"businessTimezone\":\"Asia/Shanghai\"},\"items\":[{\"resourceId\":\"metric.sample.revenue\",\"queryName\":\"revenue\",\"label\":\"销售额\",\"description\":null}],\"nextCursor\":null}"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "name": "get_metric_definition",
+        "arguments": {
+          "environmentId": "00000000-0000-4000-8000-000000000001",
+          "expectedBuildId": "00000000-0000-4000-8000-000000000011",
+          "resourceId": "metric.sample.revenue"
+        }
+      },
+      "result": {
+        "isError": false,
+        "structuredContent": {
+          "scope": {
+            "environmentId": "00000000-0000-4000-8000-000000000001",
+            "environmentName": "生产",
+            "buildId": "00000000-0000-4000-8000-000000000011",
+            "businessTimezone": "Asia/Shanghai"
+          },
+          "resourceId": "metric.sample.revenue",
+          "queryName": "revenue",
+          "label": "销售额",
+          "description": null,
+          "queryNameUnique": true,
+          "metricType": "simple",
+          "definition": {
+            "measure": "amount"
+          },
+          "unit": null
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"scope\":{\"environmentId\":\"00000000-0000-4000-8000-000000000001\",\"environmentName\":\"生产\",\"buildId\":\"00000000-0000-4000-8000-000000000011\",\"businessTimezone\":\"Asia/Shanghai\"},\"resourceId\":\"metric.sample.revenue\",\"queryName\":\"revenue\",\"label\":\"销售额\",\"description\":null,\"queryNameUnique\":true,\"metricType\":\"simple\",\"definition\":{\"measure\":\"amount\"},\"unit\":null}"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "name": "list_metric_dimensions",
+        "arguments": {
+          "environmentId": "00000000-0000-4000-8000-000000000001",
+          "expectedBuildId": "00000000-0000-4000-8000-000000000011",
+          "metrics": [
+            "revenue"
+          ]
+        }
+      },
+      "result": {
+        "isError": false,
+        "structuredContent": {
+          "scope": {
+            "environmentId": "00000000-0000-4000-8000-000000000001",
+            "environmentName": "生产",
+            "buildId": "00000000-0000-4000-8000-000000000011",
+            "businessTimezone": "Asia/Shanghai"
+          },
+          "metrics": [
+            "revenue"
+          ],
+          "dimensions": [
+            {
+              "optionId": "orders__region",
+              "name": "region",
+              "displayName": "区域",
+              "dimensionType": "categorical",
+              "semanticModelName": "orders",
+              "operators": [
+                "="
+              ],
+              "granularities": [],
+              "granted": true
+            }
+          ]
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"scope\":{\"environmentId\":\"00000000-0000-4000-8000-000000000001\",\"environmentName\":\"生产\",\"buildId\":\"00000000-0000-4000-8000-000000000011\",\"businessTimezone\":\"Asia/Shanghai\"},\"metrics\":[\"revenue\"],\"dimensions\":[{\"optionId\":\"orders__region\",\"name\":\"region\",\"displayName\":\"区域\",\"dimensionType\":\"categorical\",\"semanticModelName\":\"orders\",\"operators\":[\"=\"],\"granularities\":[],\"granted\":true}]}"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "name": "list_dimension_values",
+        "arguments": {
+          "environmentId": "00000000-0000-4000-8000-000000000001",
+          "expectedBuildId": "00000000-0000-4000-8000-000000000011",
+          "metrics": [
+            "revenue"
+          ],
+          "dimensionOptionId": "orders__region"
+        }
+      },
+      "result": {
+        "isError": false,
+        "structuredContent": {
+          "scope": {
+            "environmentId": "00000000-0000-4000-8000-000000000001",
+            "environmentName": "生产",
+            "buildId": "00000000-0000-4000-8000-000000000011",
+            "businessTimezone": "Asia/Shanghai"
+          },
+          "dimensionOptionId": "orders__region",
+          "columns": [
+            {
+              "name": "region",
+              "type": "string"
+            }
+          ],
+          "rows": [
+            [
+              "E"
+            ],
+            [
+              null
+            ]
+          ],
+          "normalizedTimeRange": {
+            "startTime": null,
+            "endTime": null
+          },
+          "resultTruncated": false
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"scope\":{\"environmentId\":\"00000000-0000-4000-8000-000000000001\",\"environmentName\":\"生产\",\"buildId\":\"00000000-0000-4000-8000-000000000011\",\"businessTimezone\":\"Asia/Shanghai\"},\"dimensionOptionId\":\"orders__region\",\"columns\":[{\"name\":\"region\",\"type\":\"string\"}],\"rows\":[[\"E\"],[null]],\"normalizedTimeRange\":{\"startTime\":null,\"endTime\":null},\"resultTruncated\":false}"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "name": "query_metrics",
+        "arguments": {
+          "environmentId": "00000000-0000-4000-8000-000000000001",
+          "expectedBuildId": "00000000-0000-4000-8000-000000000011",
+          "metrics": [
+            "revenue"
+          ]
+        }
+      },
+      "result": {
+        "isError": false,
+        "structuredContent": {
+          "scope": {
+            "environmentId": "00000000-0000-4000-8000-000000000001",
+            "environmentName": "生产",
+            "buildId": "00000000-0000-4000-8000-000000000011",
+            "businessTimezone": "Asia/Shanghai"
+          },
+          "mode": "QUERY",
+          "commitSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "normalizedTimeRange": {
+            "startTime": null,
+            "endTime": null
+          },
+          "appliedQuery": {
+            "mode": "QUERY",
+            "metrics": [
+              "revenue"
+            ],
+            "limit": 1000
+          },
+          "columns": [
+            {
+              "name": "revenue",
+              "type": "decimal"
+            }
+          ],
+          "rows": [
+            [
+              "123.45000000000000000001"
+            ]
+          ],
+          "resultTruncated": false
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"scope\":{\"environmentId\":\"00000000-0000-4000-8000-000000000001\",\"environmentName\":\"生产\",\"buildId\":\"00000000-0000-4000-8000-000000000011\",\"businessTimezone\":\"Asia/Shanghai\"},\"mode\":\"QUERY\",\"commitSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"normalizedTimeRange\":{\"startTime\":null,\"endTime\":null},\"appliedQuery\":{\"mode\":\"QUERY\",\"metrics\":[\"revenue\"],\"limit\":1000},\"columns\":[{\"name\":\"revenue\",\"type\":\"decimal\"}],\"rows\":[[\"123.45000000000000000001\"]],\"resultTruncated\":false}"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "name": "query_metrics",
+        "arguments": {
+          "environmentId": "00000000-0000-4000-8000-000000000001",
+          "expectedBuildId": "00000000-0000-4000-8000-000000000011",
+          "mode": "EXPLAIN",
+          "metrics": [
+            "revenue"
+          ]
+        }
+      },
+      "result": {
+        "isError": false,
+        "structuredContent": {
+          "scope": {
+            "environmentId": "00000000-0000-4000-8000-000000000001",
+            "environmentName": "生产",
+            "buildId": "00000000-0000-4000-8000-000000000011",
+            "businessTimezone": "Asia/Shanghai"
+          },
+          "mode": "EXPLAIN",
+          "commitSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "normalizedTimeRange": {
+            "startTime": null,
+            "endTime": null
+          },
+          "appliedQuery": {
+            "mode": "EXPLAIN",
+            "metrics": [
+              "revenue"
+            ],
+            "limit": 1000
+          },
+          "sql": "SELECT SUM(amount) AS revenue FROM sample_orders"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"scope\":{\"environmentId\":\"00000000-0000-4000-8000-000000000001\",\"environmentName\":\"生产\",\"buildId\":\"00000000-0000-4000-8000-000000000011\",\"businessTimezone\":\"Asia/Shanghai\"},\"mode\":\"EXPLAIN\",\"commitSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"normalizedTimeRange\":{\"startTime\":null,\"endTime\":null},\"appliedQuery\":{\"mode\":\"EXPLAIN\",\"metrics\":[\"revenue\"],\"limit\":1000},\"sql\":\"SELECT SUM(amount) AS revenue FROM sample_orders\"}"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "name": "query_metrics",
+        "arguments": {
+          "environmentId": "00000000-0000-4000-8000-000000000001",
+          "expectedBuildId": "00000000-0000-4000-8000-000000000011",
+          "metrics": [
+            "revenue"
+          ],
+          "filters": [
+            {
+              "optionId": "orders__region",
+              "operator": "=",
+              "value": "NO_MATCH"
+            }
+          ]
+        }
+      },
+      "result": {
+        "isError": false,
+        "structuredContent": {
+          "scope": {
+            "environmentId": "00000000-0000-4000-8000-000000000001",
+            "environmentName": "生产",
+            "buildId": "00000000-0000-4000-8000-000000000011",
+            "businessTimezone": "Asia/Shanghai"
+          },
+          "mode": "QUERY",
+          "commitSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "normalizedTimeRange": {
+            "startTime": null,
+            "endTime": null
+          },
+          "appliedQuery": {
+            "mode": "QUERY",
+            "metrics": [
+              "revenue"
+            ],
+            "limit": 1000,
+            "filters": [
+              {
+                "optionId": "orders__region",
+                "operator": "=",
+                "value": "NO_MATCH"
+              }
+            ]
+          },
+          "columns": [
+            {
+              "name": "revenue",
+              "type": "decimal"
+            }
+          ],
+          "rows": [],
+          "resultTruncated": false
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"scope\":{\"environmentId\":\"00000000-0000-4000-8000-000000000001\",\"environmentName\":\"生产\",\"buildId\":\"00000000-0000-4000-8000-000000000011\",\"businessTimezone\":\"Asia/Shanghai\"},\"mode\":\"QUERY\",\"commitSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"normalizedTimeRange\":{\"startTime\":null,\"endTime\":null},\"appliedQuery\":{\"mode\":\"QUERY\",\"metrics\":[\"revenue\"],\"limit\":1000,\"filters\":[{\"optionId\":\"orders__region\",\"operator\":\"=\",\"value\":\"NO_MATCH\"}]},\"columns\":[{\"name\":\"revenue\",\"type\":\"decimal\"}],\"rows\":[],\"resultTruncated\":false}"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "name": "query_metrics",
+        "arguments": {
+          "environmentId": "00000000-0000-4000-8000-000000000001",
+          "expectedBuildId": "00000000-0000-4000-8000-000000000011",
+          "metrics": [
+            "revenue"
+          ]
+        }
+      },
+      "result": {
+        "isError": true,
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"code\":\"FORBIDDEN\",\"message\":\"没有使用所选资产的权限\",\"retryable\":false}"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "name": "query_metrics",
+        "arguments": {
+          "environmentId": "00000000-0000-4000-8000-000000000001",
+          "expectedBuildId": "00000000-0000-4000-8000-000000000011",
+          "metrics": [
+            "revenue"
+          ]
+        }
+      },
+      "result": {
+        "isError": true,
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"code\":\"DEPLOYMENT_CHANGED\",\"message\":\"生效构建已切换，请重新解析指标\",\"retryable\":true}"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "name": "search_assets",
+        "arguments": {
+          "environmentId": "00000000-0000-4000-8000-000000000001"
+        }
+      },
+      "result": {
+        "isError": false,
+        "structuredContent": {
+          "scope": {
+            "environmentId": "00000000-0000-4000-8000-000000000001",
+            "environmentName": "生产",
+            "buildId": "00000000-0000-4000-8000-000000000011",
+            "businessTimezone": "Asia/Shanghai"
+          },
+          "items": [
+            {
+              "assetType": "DATASET",
+              "assetId": "00000000-0000-4000-8000-000000000031",
+              "name": "orders",
+              "label": "订单",
+              "description": null,
+              "granted": true,
+              "resourceId": "model.sample.orders"
+            },
+            {
+              "assetType": "DIMENSION",
+              "assetId": "00000000-0000-4000-8000-000000000032",
+              "name": "region",
+              "label": "区域",
+              "description": null,
+              "granted": true,
+              "semanticModelId": "semantic_model.sample.orders",
+              "semanticModelName": "orders",
+              "dimensionName": "region",
+              "datasetAssetId": "00000000-0000-4000-8000-000000000031"
+            },
+            {
+              "assetType": "METRIC",
+              "assetId": null,
+              "name": "sales",
+              "label": null,
+              "description": null,
+              "granted": false,
+              "resourceId": "metric.other.sales",
+              "queryName": "sales",
+              "queryNameUnique": false
+            },
+            {
+              "assetType": "METRIC",
+              "assetId": "00000000-0000-4000-8000-000000000033",
+              "name": "revenue",
+              "label": "销售额",
+              "description": null,
+              "granted": true,
+              "resourceId": "metric.sample.revenue",
+              "queryName": "revenue",
+              "queryNameUnique": true
+            },
+            {
+              "assetType": "METRIC",
+              "assetId": null,
+              "name": "sales",
+              "label": null,
+              "description": null,
+              "granted": false,
+              "resourceId": "metric.sample.sales",
+              "queryName": "sales",
+              "queryNameUnique": false
+            }
+          ],
+          "nextCursor": null
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"scope\":{\"environmentId\":\"00000000-0000-4000-8000-000000000001\",\"environmentName\":\"生产\",\"buildId\":\"00000000-0000-4000-8000-000000000011\",\"businessTimezone\":\"Asia/Shanghai\"},\"items\":[{\"assetType\":\"DATASET\",\"assetId\":\"00000000-0000-4000-8000-000000000031\",\"name\":\"orders\",\"label\":\"订单\",\"description\":null,\"granted\":true,\"resourceId\":\"model.sample.orders\"},{\"assetType\":\"DIMENSION\",\"assetId\":\"00000000-0000-4000-8000-000000000032\",\"name\":\"region\",\"label\":\"区域\",\"description\":null,\"granted\":true,\"semanticModelId\":\"semantic_model.sample.orders\",\"semanticModelName\":\"orders\",\"dimensionName\":\"region\",\"datasetAssetId\":\"00000000-0000-4000-8000-000000000031\"},{\"assetType\":\"METRIC\",\"assetId\":null,\"name\":\"sales\",\"label\":null,\"description\":null,\"granted\":false,\"resourceId\":\"metric.other.sales\",\"queryName\":\"sales\",\"queryNameUnique\":false},{\"assetType\":\"METRIC\",\"assetId\":\"00000000-0000-4000-8000-000000000033\",\"name\":\"revenue\",\"label\":\"销售额\",\"description\":null,\"granted\":true,\"resourceId\":\"metric.sample.revenue\",\"queryName\":\"revenue\",\"queryNameUnique\":true},{\"assetType\":\"METRIC\",\"assetId\":null,\"name\":\"sales\",\"label\":null,\"description\":null,\"granted\":false,\"resourceId\":\"metric.sample.sales\",\"queryName\":\"sales\",\"queryNameUnique\":false}],\"nextCursor\":null}"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "name": "search_assets",
+        "arguments": {
+          "environmentId": "00000000-0000-4000-8000-000000000001",
+          "keyword": "未命中"
+        }
+      },
+      "result": {
+        "isError": false,
+        "structuredContent": {
+          "scope": {
+            "environmentId": "00000000-0000-4000-8000-000000000001",
+            "environmentName": "生产",
+            "buildId": "00000000-0000-4000-8000-000000000011",
+            "businessTimezone": "Asia/Shanghai"
+          },
+          "items": [],
+          "nextCursor": null
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"scope\":{\"environmentId\":\"00000000-0000-4000-8000-000000000001\",\"environmentName\":\"生产\",\"buildId\":\"00000000-0000-4000-8000-000000000011\",\"businessTimezone\":\"Asia/Shanghai\"},\"items\":[],\"nextCursor\":null}"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "name": "list_ontology_objects",
+        "arguments": {
+          "environmentId": "00000000-0000-4000-8000-000000000001"
+        }
+      },
+      "result": {
+        "isError": false,
+        "structuredContent": {
+          "scope": {
+            "environmentId": "00000000-0000-4000-8000-000000000001",
+            "environmentName": "生产",
+            "buildId": "00000000-0000-4000-8000-000000000011",
+            "businessTimezone": "Asia/Shanghai"
+          },
+          "items": [
+            {
+              "objectId": "00000000-0000-4000-8000-000000000041",
+              "name": "订单",
+              "description": null,
+              "datasetAssetId": "00000000-0000-4000-8000-000000000031"
+            },
+            {
+              "objectId": "00000000-0000-4000-8000-000000000042",
+              "name": "客户",
+              "description": null,
+              "datasetAssetId": "00000000-0000-4000-8000-000000000034"
+            }
+          ],
+          "nextCursor": null,
+          "revision": 3
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"scope\":{\"environmentId\":\"00000000-0000-4000-8000-000000000001\",\"environmentName\":\"生产\",\"buildId\":\"00000000-0000-4000-8000-000000000011\",\"businessTimezone\":\"Asia/Shanghai\"},\"items\":[{\"objectId\":\"00000000-0000-4000-8000-000000000041\",\"name\":\"订单\",\"description\":null,\"datasetAssetId\":\"00000000-0000-4000-8000-000000000031\"},{\"objectId\":\"00000000-0000-4000-8000-000000000042\",\"name\":\"客户\",\"description\":null,\"datasetAssetId\":\"00000000-0000-4000-8000-000000000034\"}],\"nextCursor\":null,\"revision\":3}"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "name": "list_ontology_objects",
+        "arguments": {
+          "environmentId": "00000000-0000-4000-8000-000000000001",
+          "keyword": "未命中"
+        }
+      },
+      "result": {
+        "isError": false,
+        "structuredContent": {
+          "scope": {
+            "environmentId": "00000000-0000-4000-8000-000000000001",
+            "environmentName": "生产",
+            "buildId": "00000000-0000-4000-8000-000000000011",
+            "businessTimezone": "Asia/Shanghai"
+          },
+          "items": [],
+          "nextCursor": null,
+          "revision": 3
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"scope\":{\"environmentId\":\"00000000-0000-4000-8000-000000000001\",\"environmentName\":\"生产\",\"buildId\":\"00000000-0000-4000-8000-000000000011\",\"businessTimezone\":\"Asia/Shanghai\"},\"items\":[],\"nextCursor\":null,\"revision\":3}"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "name": "get_ontology_topology",
+        "arguments": {
+          "environmentId": "00000000-0000-4000-8000-000000000001",
+          "expectedBuildId": "00000000-0000-4000-8000-000000000011",
+          "expectedRevision": 3,
+          "objectId": "00000000-0000-4000-8000-000000000041",
+          "targetObjectId": "00000000-0000-4000-8000-000000000042"
+        }
+      },
+      "result": {
+        "isError": false,
+        "structuredContent": {
+          "scope": {
+            "environmentId": "00000000-0000-4000-8000-000000000001",
+            "environmentName": "生产",
+            "buildId": "00000000-0000-4000-8000-000000000011",
+            "businessTimezone": "Asia/Shanghai"
+          },
+          "items": [
+            {
+              "relationId": "00000000-0000-4000-8000-000000000061",
+              "name": "下单客户",
+              "description": null,
+              "source": {
+                "objectId": "00000000-0000-4000-8000-000000000041",
+                "objectName": "订单",
+                "propertyId": "00000000-0000-4000-8000-000000000051",
+                "propertyName": "下单客户"
+              },
+              "target": {
+                "objectId": "00000000-0000-4000-8000-000000000042",
+                "objectName": "客户",
+                "propertyId": "00000000-0000-4000-8000-000000000053",
+                "propertyName": "客户编号"
+              },
+              "cardinality": "MANY_TO_ONE",
+              "bindingStatus": "COMPATIBLE"
+            },
+            {
+              "relationId": "00000000-0000-4000-8000-000000000062",
+              "name": "收货客户",
+              "description": null,
+              "source": {
+                "objectId": "00000000-0000-4000-8000-000000000041",
+                "objectName": "订单",
+                "propertyId": "00000000-0000-4000-8000-000000000052",
+                "propertyName": "收货客户"
+              },
+              "target": {
+                "objectId": "00000000-0000-4000-8000-000000000042",
+                "objectName": "客户",
+                "propertyId": "00000000-0000-4000-8000-000000000053",
+                "propertyName": "客户编号"
+              },
+              "cardinality": "MANY_TO_ONE",
+              "bindingStatus": "NEEDS_REPAIR"
+            }
+          ],
+          "nextCursor": null,
+          "revision": 3,
+          "bindingBuildId": "00000000-0000-4000-8000-000000000011"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"scope\":{\"environmentId\":\"00000000-0000-4000-8000-000000000001\",\"environmentName\":\"生产\",\"buildId\":\"00000000-0000-4000-8000-000000000011\",\"businessTimezone\":\"Asia/Shanghai\"},\"items\":[{\"relationId\":\"00000000-0000-4000-8000-000000000061\",\"name\":\"下单客户\",\"description\":null,\"source\":{\"objectId\":\"00000000-0000-4000-8000-000000000041\",\"objectName\":\"订单\",\"propertyId\":\"00000000-0000-4000-8000-000000000051\",\"propertyName\":\"下单客户\"},\"target\":{\"objectId\":\"00000000-0000-4000-8000-000000000042\",\"objectName\":\"客户\",\"propertyId\":\"00000000-0000-4000-8000-000000000053\",\"propertyName\":\"客户编号\"},\"cardinality\":\"MANY_TO_ONE\",\"bindingStatus\":\"COMPATIBLE\"},{\"relationId\":\"00000000-0000-4000-8000-000000000062\",\"name\":\"收货客户\",\"description\":null,\"source\":{\"objectId\":\"00000000-0000-4000-8000-000000000041\",\"objectName\":\"订单\",\"propertyId\":\"00000000-0000-4000-8000-000000000052\",\"propertyName\":\"收货客户\"},\"target\":{\"objectId\":\"00000000-0000-4000-8000-000000000042\",\"objectName\":\"客户\",\"propertyId\":\"00000000-0000-4000-8000-000000000053\",\"propertyName\":\"客户编号\"},\"cardinality\":\"MANY_TO_ONE\",\"bindingStatus\":\"NEEDS_REPAIR\"}],\"nextCursor\":null,\"revision\":3,\"bindingBuildId\":\"00000000-0000-4000-8000-000000000011\"}"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "name": "get_ontology_topology",
+        "arguments": {
+          "environmentId": "00000000-0000-4000-8000-000000000001",
+          "expectedBuildId": "00000000-0000-4000-8000-000000000011",
+          "expectedRevision": 3,
+          "objectId": "00000000-0000-4000-8000-000000000042",
+          "targetObjectId": "00000000-0000-4000-8000-000000000042"
+        }
+      },
+      "result": {
+        "isError": false,
+        "structuredContent": {
+          "scope": {
+            "environmentId": "00000000-0000-4000-8000-000000000001",
+            "environmentName": "生产",
+            "buildId": "00000000-0000-4000-8000-000000000011",
+            "businessTimezone": "Asia/Shanghai"
+          },
+          "items": [],
+          "nextCursor": null,
+          "revision": 3,
+          "bindingBuildId": null
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"scope\":{\"environmentId\":\"00000000-0000-4000-8000-000000000001\",\"environmentName\":\"生产\",\"buildId\":\"00000000-0000-4000-8000-000000000011\",\"businessTimezone\":\"Asia/Shanghai\"},\"items\":[],\"nextCursor\":null,\"revision\":3,\"bindingBuildId\":null}"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "name": "get_ontology_topology",
+        "arguments": {
+          "environmentId": "00000000-0000-4000-8000-000000000001",
+          "expectedBuildId": "00000000-0000-4000-8000-000000000011",
+          "expectedRevision": 3,
+          "objectId": "00000000-0000-4000-8000-000000000041",
+          "targetObjectId": "00000000-0000-4000-8000-000000000043"
+        }
+      },
+      "result": {
+        "isError": true,
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"code\":\"NOT_FOUND\",\"message\":\"环境或资源不存在\",\"retryable\":false}"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "name": "get_ontology_topology",
+        "arguments": {
+          "environmentId": "00000000-0000-4000-8000-000000000001",
+          "expectedBuildId": "00000000-0000-4000-8000-000000000011",
+          "expectedRevision": 2,
+          "objectId": "00000000-0000-4000-8000-000000000041",
+          "targetObjectId": "00000000-0000-4000-8000-000000000042"
+        }
+      },
+      "result": {
+        "isError": true,
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"code\":\"ONTOLOGY_CHANGED\",\"message\":\"本体图已编辑，请重新读取对象\",\"retryable\":true}"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "name": "search_assets",
+        "arguments": {
+          "environmentId": "00000000-0000-4000-8000-000000000001",
+          "expectedBuildId": "00000000-0000-4000-8000-000000000012"
+        }
+      },
+      "result": {
+        "isError": true,
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"code\":\"DEPLOYMENT_CHANGED\",\"message\":\"生效构建已切换，请重新解析指标\",\"retryable\":true}"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "name": "search_assets",
+        "arguments": {
+          "environmentId": "00000000-0000-4000-8000-000000000001",
+          "expectedBuildId": "00000000-0000-4000-8000-000000000011",
+          "cursor": "invalid"
+        }
+      },
+      "result": {
+        "isError": true,
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"code\":\"INVALID_ARGUMENT\",\"message\":\"工具参数无效\",\"retryable\":false}"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "name": "get_query_environment_source",
+        "arguments": {
+          "environmentId": "00000000-0000-4000-8000-000000000001"
+        }
+      },
+      "result": {
+        "isError": false,
+        "structuredContent": {
+          "environmentId": "00000000-0000-4000-8000-000000000001",
+          "environmentName": "生产",
+          "repository": "https://git.example.test/analytics/metrics.git",
+          "branchName": "main",
+          "activeBuildId": "00000000-0000-4000-8000-000000000011",
+          "activeCommitSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"environmentId\":\"00000000-0000-4000-8000-000000000001\",\"environmentName\":\"生产\",\"repository\":\"https://git.example.test/analytics/metrics.git\",\"branchName\":\"main\",\"activeBuildId\":\"00000000-0000-4000-8000-000000000011\",\"activeCommitSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "name": "get_query_environment_source",
+        "arguments": {
+          "environmentId": "00000000-0000-4000-8000-000000000001",
+          "expectedBuildId": "00000000-0000-4000-8000-000000000011"
+        }
+      },
+      "result": {
+        "isError": false,
+        "structuredContent": {
+          "environmentId": "00000000-0000-4000-8000-000000000001",
+          "environmentName": "生产",
+          "repository": "https://git.example.test/analytics/metrics.git",
+          "branchName": "main",
+          "activeBuildId": "00000000-0000-4000-8000-000000000011",
+          "activeCommitSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"environmentId\":\"00000000-0000-4000-8000-000000000001\",\"environmentName\":\"生产\",\"repository\":\"https://git.example.test/analytics/metrics.git\",\"branchName\":\"main\",\"activeBuildId\":\"00000000-0000-4000-8000-000000000011\",\"activeCommitSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "name": "get_query_environment_source",
+        "arguments": {
+          "environmentId": "00000000-0000-4000-8000-000000000002"
+        }
+      },
+      "result": {
+        "isError": false,
+        "structuredContent": {
+          "environmentId": "00000000-0000-4000-8000-000000000002",
+          "environmentName": "测试",
+          "repository": "https://git.example.test/analytics/metrics.git",
+          "branchName": "release/test",
+          "activeBuildId": "00000000-0000-4000-8000-000000000012",
+          "activeCommitSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"environmentId\":\"00000000-0000-4000-8000-000000000002\",\"environmentName\":\"测试\",\"repository\":\"https://git.example.test/analytics/metrics.git\",\"branchName\":\"release/test\",\"activeBuildId\":\"00000000-0000-4000-8000-000000000012\",\"activeCommitSha\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "name": "get_query_environment_source",
+        "arguments": {
+          "environmentId": "00000000-0000-4000-8000-000000000003"
+        }
+      },
+      "result": {
+        "isError": true,
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"code\":\"UNDEPLOYED\",\"message\":\"环境没有生效构建\",\"retryable\":false}"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "name": "get_query_environment_source",
+        "arguments": {
+          "environmentId": "00000000-0000-4000-8000-000000000001",
+          "expectedBuildId": "00000000-0000-4000-8000-000000000012"
+        }
+      },
+      "result": {
+        "isError": true,
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"code\":\"DEPLOYMENT_CHANGED\",\"message\":\"生效构建已切换，请重新解析指标\",\"retryable\":true}"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "name": "get_query_environment_source",
+        "arguments": {
+          "environmentId": "00000000-0000-4000-8000-000000000004"
+        }
+      },
+      "result": {
+        "isError": true,
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"code\":\"UNAVAILABLE\",\"message\":\"暂时无法核实当前环境\",\"retryable\":true}"
+          }
+        ]
+      }
+    },
+    {
+      "call": {
+        "name": "read_resource_source",
+        "arguments": {
+          "environmentId": "00000000-0000-4000-8000-000000000001",
+          "expectedBuildId": "00000000-0000-4000-8000-000000000011",
+          "resourceId": "metric.demo.shared"
+        }
+      },
+      "result": {
+        "isError": false,
+        "structuredContent": {
+          "scope": {
+            "environmentId": "00000000-0000-4000-8000-000000000001",
+            "environmentName": "生产",
+            "buildId": "00000000-0000-4000-8000-000000000011",
+            "businessTimezone": "Asia/Shanghai"
+          },
+          "resourceId": "metric.demo.shared",
+          "source": {
+            "path": "models/metrics.yml",
+            "content": "metrics:\n  - name: shared\n",
+            "nextOffset": null
+          }
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"scope\":{\"environmentId\":\"00000000-0000-4000-8000-000000000001\",\"environmentName\":\"生产\",\"buildId\":\"00000000-0000-4000-8000-000000000011\",\"businessTimezone\":\"Asia/Shanghai\"},\"resourceId\":\"metric.demo.shared\",\"source\":{\"path\":\"models/metrics.yml\",\"content\":\"metrics:\\n  - name: shared\\n\",\"nextOffset\":null}}"
+          }
+        ]
+      }
+    }
+  ]
+}

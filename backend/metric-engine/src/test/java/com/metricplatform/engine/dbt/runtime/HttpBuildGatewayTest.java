@@ -44,14 +44,43 @@ class HttpBuildGatewayTest {
     @Test
     void deploymentChecksContactGitOnlyOnExplicitRefresh() throws Exception {
         var paths = new ArrayList<String>();
-        var upstream = server(paths, 200, "{}");
+        var upstream = server(paths, 200, "{\"version\":0}");
         try {
             var gateway = client(upstream);
             var key = new DeploymentKey("repo", BUILD, "main");
-            gateway.current(key);
+            assertThat(gateway.current(key).version()).isZero();
             gateway.current(key, true);
-            String path = "/deployments/current?repository=repo&branchName=main&environmentId=" + BUILD;
-            assertThat(paths).containsExactly(path + "&refreshSource=false", path + "&refreshSource=true");
+            String path =
+                    "/deployments/current?repository=repo&branchName=main&environmentId=" + BUILD;
+            assertThat(paths)
+                    .containsExactly(path + "&refreshSource=false", path + "&refreshSource=true");
+        } finally {
+            upstream.stop(0);
+        }
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(
+            strings = {
+                "{}",
+                "{\"version\":null}",
+                "{\"version\":-1}",
+                "{\"version\":1.2}",
+                "{\"version\":\"0\"}",
+                "{\"version\":9223372036854775808}"
+            })
+    void currentRequiresAnExplicitNonNegativeIntegerVersion(String body) throws Exception {
+        var upstream = server(new ArrayList<>(), 200, body);
+        try {
+            assertThatThrownBy(
+                            () ->
+                                    client(upstream)
+                                            .current(new DeploymentKey("repo", BUILD, "main")))
+                    .isInstanceOfSatisfying(
+                            BuildGateway.Failure.class,
+                            failure ->
+                                    assertThat(failure.error().code())
+                                            .isEqualTo("INVALID_SERVICE_RESPONSE"));
         } finally {
             upstream.stop(0);
         }

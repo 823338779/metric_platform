@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashSet;
 import java.util.List;
+import java.util.NavigableMap;
 import java.util.NoSuchElementException;
 import java.util.UUID;
 import java.util.function.Function;
@@ -57,6 +58,32 @@ public class TenantAssets {
 
     /** 平台向用户返回的页只包含已确认归属的记录及绑定筛选条件的游标。 */
     public record Page<T>(List<T> items, String nextCursor) {}
+
+    /** 对已授权且已排序的快照按最后展示的键续读；每个请求重新生成快照。 */
+    public <T> Page<T> page(
+            UUID environment,
+            String cursor,
+            int limit,
+            NavigableMap<String, T> rows,
+            String... scope) {
+        requireEnvironment(environment);
+        var actor = PlatformPrincipal.current();
+        // 同一租户的账号共用密钥，账号本身也必须参与游标认证。
+        var bound = Arrays.copyOf(scope, scope.length + 1);
+        bound[scope.length] = actor.identityId().toString();
+        var secret = ownership.cursorSecret(actor.tenantId());
+        var remaining =
+                cursor == null
+                        ? rows
+                        : rows.tailMap(decode(cursor, secret, environment, bound), false);
+        var entries = remaining.entrySet().stream().limit(limit + 1L).toList();
+        var items = entries.stream().limit(limit).map(java.util.Map.Entry::getValue).toList();
+        String next =
+                entries.size() <= limit
+                        ? null
+                        : encode(entries.get(limit - 1).getKey(), secret, environment, bound);
+        return new Page<>(items, next);
+    }
 
     public <T> Page<T> history(
             UUID environment,

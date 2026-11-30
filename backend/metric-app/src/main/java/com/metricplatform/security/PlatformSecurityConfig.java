@@ -1,6 +1,7 @@
 package com.metricplatform.security;
 
 import com.metricplatform.identity.api.TenantOperationsController;
+import com.metricplatform.mcp.MetricMcpServer;
 import jakarta.servlet.http.HttpServletResponse;
 import java.nio.charset.StandardCharsets;
 import org.springframework.beans.factory.annotation.Value;
@@ -98,6 +99,8 @@ public class PlatformSecurityConfig {
                                         .requestMatchers(HttpMethod.GET, "/api/dbt/contract")
                                         .permitAll()
                                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/me")
+                                        .authenticated()
+                                        .requestMatchers(MetricMcpServer.PATH)
                                         .authenticated()
                                         .requestMatchers("/api/dbt/**", "/api/v1/**", "/api/v2/**")
                                         .authenticated()

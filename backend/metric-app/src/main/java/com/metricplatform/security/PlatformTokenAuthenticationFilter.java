@@ -2,6 +2,7 @@ package com.metricplatform.security;
 
 import com.metricplatform.identity.TenantScope;
 import com.metricplatform.identity.auth.PlatformAuthenticationService;
+import com.metricplatform.mcp.MetricMcpServer;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -11,6 +12,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
+import org.springframework.web.cors.CorsUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 @Component
@@ -29,6 +31,12 @@ public final class PlatformTokenAuthenticationFilter extends OncePerRequestFilte
             HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String header = request.getHeader("Authorization");
+        // 远程 MCP 允许服务端客户端及平台同源浏览器，跨源请求在进入工具分派前拒绝。
+        if (MetricMcpServer.PATH.equals(request.getServletPath())
+                && CorsUtils.isCorsRequest(request)) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
         if (SecurityContextHolder.getContext().getAuthentication() == null
                 && header != null
                 && header.startsWith(PREFIX)) {

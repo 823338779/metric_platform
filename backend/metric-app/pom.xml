@@ -4,6 +4,7 @@
   <parent><groupId>com.metricplatform</groupId><artifactId>backend</artifactId><version>0.1.0-SNAPSHOT</version><relativePath>../pom.xml</relativePath></parent>
   <artifactId>metric-app</artifactId>
   <dependencies>
+    <dependency><groupId>io.modelcontextprotocol.sdk</groupId><artifactId>mcp</artifactId><version>2.2.0</version></dependency>
     <dependency><groupId>com.metricplatform</groupId><artifactId>metric-core</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>com.metricplatform</groupId><artifactId>metric-persistence</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>com.metricplatform</groupId><artifactId>metric-engine</artifactId><version>${project.version}</version></dependency>
@@ -20,7 +21,7 @@
   <build>
     <resources>
       <resource><directory>src/main/resources</directory></resource>
-      <resource><directory>../../api</directory><targetPath>contract</targetPath><includes><include>openapi.yaml</include></includes></resource>
+      <resource><directory>../../api</directory><targetPath>contract</targetPath><includes><include>openapi.yaml</include><include>mcp/*.json</include></includes></resource>
     </resources>
     <plugins>
       <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>

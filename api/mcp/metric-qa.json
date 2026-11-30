@@ -1,0 +1,2045 @@
+{
+  "tools": [
+    {
+      "name": "list_query_environments",
+      "description": "列出登录租户的查询环境及生效构建。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "environmentId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "READY",
+                    "UNDEPLOYED",
+                    "UNAVAILABLE"
+                  ]
+                },
+                "activeBuildId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "environmentId",
+                "name",
+                "state",
+                "activeBuildId"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "search_metrics",
+      "description": "在当前环境的固定构建中按关键词搜索指标。续页使用原关键词及构建。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "environmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedBuildId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "keyword": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "cursor": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 20
+          }
+        },
+        "required": [
+          "environmentId",
+          "keyword"
+        ],
+        "additionalProperties": false,
+        "dependentRequired": {
+          "cursor": [
+            "expectedBuildId"
+          ]
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "object",
+            "properties": {
+              "environmentId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "environmentName": {
+                "type": "string"
+              },
+              "buildId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "businessTimezone": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "environmentId",
+              "environmentName",
+              "buildId",
+              "businessTimezone"
+            ],
+            "additionalProperties": false
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "resourceId": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "queryName": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "resourceId",
+                "queryName",
+                "label",
+                "description"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "scope",
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "get_metric_definition",
+      "description": "按目录资源 ID 读取指标口径及其查询名是否唯一。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "environmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedBuildId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resourceId": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "environmentId",
+          "expectedBuildId",
+          "resourceId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "object",
+            "properties": {
+              "environmentId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "environmentName": {
+                "type": "string"
+              },
+              "buildId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "businessTimezone": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "environmentId",
+              "environmentName",
+              "buildId",
+              "businessTimezone"
+            ],
+            "additionalProperties": false
+          },
+          "resourceId": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "queryName": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "queryNameUnique": {
+            "type": "boolean"
+          },
+          "metricType": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "definition": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "scope",
+          "resourceId",
+          "queryName",
+          "label",
+          "description",
+          "queryNameUnique",
+          "metricType",
+          "definition",
+          "unit"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "list_metric_dimensions",
+      "description": "返回所有所选指标共同支持的维度及当前账号授权。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "environmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedBuildId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "minItems": 1,
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "environmentId",
+          "expectedBuildId",
+          "metrics"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "object",
+            "properties": {
+              "environmentId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "environmentName": {
+                "type": "string"
+              },
+              "buildId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "businessTimezone": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "environmentId",
+              "environmentName",
+              "buildId",
+              "businessTimezone"
+            ],
+            "additionalProperties": false
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "minItems": 1,
+            "maxItems": 100
+          },
+          "dimensions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "optionId": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "displayName": {
+                  "type": "string"
+                },
+                "semanticModelName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "dimensionType": {
+                  "type": "string"
+                },
+                "granularities": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "operators": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "granted": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "optionId",
+                "displayName",
+                "dimensionType",
+                "granularities",
+                "operators"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "scope",
+          "metrics",
+          "dimensions"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "list_dimension_values",
+      "description": "返回所选维度的有界原始值，保留类型和空值。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "environmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedBuildId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "minItems": 1,
+            "maxItems": 100
+          },
+          "dimensionOptionId": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "optionId": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "operator": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "value": {}
+              },
+              "required": [
+                "optionId",
+                "operator",
+                "value"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          },
+          "startTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "limit": {
+            "maximum": 10000,
+            "minimum": 1,
+            "default": 1000,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "environmentId",
+          "expectedBuildId",
+          "metrics",
+          "dimensionOptionId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "object",
+            "properties": {
+              "environmentId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "environmentName": {
+                "type": "string"
+              },
+              "buildId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "businessTimezone": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "environmentId",
+              "environmentName",
+              "buildId",
+              "businessTimezone"
+            ],
+            "additionalProperties": false
+          },
+          "dimensionOptionId": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "type"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {}
+            }
+          },
+          "resultTruncated": {
+            "type": "boolean"
+          },
+          "normalizedTimeRange": {
+            "type": "object",
+            "properties": {
+              "startTime": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "endTime": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "startTime",
+              "endTime"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "scope",
+          "dimensionOptionId",
+          "columns",
+          "rows",
+          "resultTruncated",
+          "normalizedTimeRange"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "query_metrics",
+      "description": "执行类型化指标查询，或使用 EXPLAIN 获取编译后的 SQL。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "environmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedBuildId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "minItems": 1,
+            "maxItems": 100
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "QUERY",
+              "EXPLAIN"
+            ],
+            "default": "QUERY"
+          },
+          "groupBy": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "optionId": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "grain": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  },
+                  "required": [
+                    "optionId"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,62}$"
+                    },
+                    "bindings": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "optionId": {
+                            "type": "string",
+                            "pattern": "\\S"
+                          },
+                          "grain": {
+                            "type": "string",
+                            "pattern": "\\S"
+                          }
+                        },
+                        "required": [
+                          "optionId"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minProperties": 1
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "bindings"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "maxItems": 100
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "optionId": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "operator": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "value": {}
+              },
+              "required": [
+                "optionId",
+                "operator",
+                "value"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          },
+          "startTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "limit": {
+            "maximum": 10000,
+            "minimum": 1,
+            "default": 1000,
+            "type": "integer"
+          },
+          "orderBy": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "fieldId": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "direction": {
+                  "type": "string",
+                  "enum": [
+                    "ASC",
+                    "DESC"
+                  ]
+                }
+              },
+              "required": [
+                "fieldId",
+                "direction"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "environmentId",
+          "expectedBuildId",
+          "metrics"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "scope": {
+                "type": "object",
+                "properties": {
+                  "environmentId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "environmentName": {
+                    "type": "string"
+                  },
+                  "buildId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "businessTimezone": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "environmentId",
+                  "environmentName",
+                  "buildId",
+                  "businessTimezone"
+                ],
+                "additionalProperties": false
+              },
+              "mode": {
+                "const": "QUERY"
+              },
+              "commitSha": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "appliedQuery": {
+                "type": "object",
+                "properties": {
+                  "metrics": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "minItems": 1,
+                    "maxItems": 100
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "QUERY",
+                      "EXPLAIN"
+                    ],
+                    "default": "QUERY"
+                  },
+                  "groupBy": {
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "optionId": {
+                              "type": "string",
+                              "pattern": "\\S"
+                            },
+                            "grain": {
+                              "type": "string",
+                              "pattern": "\\S"
+                            }
+                          },
+                          "required": [
+                            "optionId"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9_]{0,62}$"
+                            },
+                            "bindings": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "object",
+                                "properties": {
+                                  "optionId": {
+                                    "type": "string",
+                                    "pattern": "\\S"
+                                  },
+                                  "grain": {
+                                    "type": "string",
+                                    "pattern": "\\S"
+                                  }
+                                },
+                                "required": [
+                                  "optionId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "minProperties": 1
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "bindings"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "maxItems": 100
+                  },
+                  "filters": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "optionId": {
+                          "type": "string",
+                          "pattern": "\\S"
+                        },
+                        "operator": {
+                          "type": "string",
+                          "pattern": "\\S"
+                        },
+                        "value": {}
+                      },
+                      "required": [
+                        "optionId",
+                        "operator",
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 100
+                  },
+                  "startTime": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "endTime": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "limit": {
+                    "maximum": 10000,
+                    "minimum": 1,
+                    "default": 1000,
+                    "type": "integer"
+                  },
+                  "orderBy": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "fieldId": {
+                          "type": "string",
+                          "pattern": "\\S"
+                        },
+                        "direction": {
+                          "type": "string",
+                          "enum": [
+                            "ASC",
+                            "DESC"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "fieldId",
+                        "direction"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 100
+                  }
+                },
+                "required": [
+                  "metrics",
+                  "mode",
+                  "limit"
+                ],
+                "additionalProperties": false
+              },
+              "normalizedTimeRange": {
+                "type": "object",
+                "properties": {
+                  "startTime": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "endTime": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "startTime",
+                  "endTime"
+                ],
+                "additionalProperties": false
+              },
+              "columns": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "type"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {}
+                }
+              },
+              "resultTruncated": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "scope",
+              "mode",
+              "commitSha",
+              "appliedQuery",
+              "normalizedTimeRange",
+              "columns",
+              "rows",
+              "resultTruncated"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "scope": {
+                "type": "object",
+                "properties": {
+                  "environmentId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "environmentName": {
+                    "type": "string"
+                  },
+                  "buildId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "businessTimezone": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "environmentId",
+                  "environmentName",
+                  "buildId",
+                  "businessTimezone"
+                ],
+                "additionalProperties": false
+              },
+              "mode": {
+                "const": "EXPLAIN"
+              },
+              "commitSha": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "appliedQuery": {
+                "type": "object",
+                "properties": {
+                  "metrics": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "minItems": 1,
+                    "maxItems": 100
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "QUERY",
+                      "EXPLAIN"
+                    ],
+                    "default": "QUERY"
+                  },
+                  "groupBy": {
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "optionId": {
+                              "type": "string",
+                              "pattern": "\\S"
+                            },
+                            "grain": {
+                              "type": "string",
+                              "pattern": "\\S"
+                            }
+                          },
+                          "required": [
+                            "optionId"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9_]{0,62}$"
+                            },
+                            "bindings": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "object",
+                                "properties": {
+                                  "optionId": {
+                                    "type": "string",
+                                    "pattern": "\\S"
+                                  },
+                                  "grain": {
+                                    "type": "string",
+                                    "pattern": "\\S"
+                                  }
+                                },
+                                "required": [
+                                  "optionId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "minProperties": 1
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "bindings"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "maxItems": 100
+                  },
+                  "filters": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "optionId": {
+                          "type": "string",
+                          "pattern": "\\S"
+                        },
+                        "operator": {
+                          "type": "string",
+                          "pattern": "\\S"
+                        },
+                        "value": {}
+                      },
+                      "required": [
+                        "optionId",
+                        "operator",
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 100
+                  },
+                  "startTime": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "endTime": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "limit": {
+                    "maximum": 10000,
+                    "minimum": 1,
+                    "default": 1000,
+                    "type": "integer"
+                  },
+                  "orderBy": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "fieldId": {
+                          "type": "string",
+                          "pattern": "\\S"
+                        },
+                        "direction": {
+                          "type": "string",
+                          "enum": [
+                            "ASC",
+                            "DESC"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "fieldId",
+                        "direction"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 100
+                  }
+                },
+                "required": [
+                  "metrics",
+                  "mode",
+                  "limit"
+                ],
+                "additionalProperties": false
+              },
+              "normalizedTimeRange": {
+                "type": "object",
+                "properties": {
+                  "startTime": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "endTime": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "startTime",
+                  "endTime"
+                ],
+                "additionalProperties": false
+              },
+              "sql": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "scope",
+              "mode",
+              "commitSha",
+              "appliedQuery",
+              "normalizedTimeRange",
+              "sql"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "search_assets",
+      "description": "浏览当前构建的指标、业务维度和数据集，可按关键词和使用权筛选。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "environmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedBuildId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assetTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "METRIC",
+                "DIMENSION",
+                "DATASET"
+              ]
+            },
+            "uniqueItems": true,
+            "minItems": 1
+          },
+          "keyword": {
+            "type": "string"
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "QUERYABLE"
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 20
+          },
+          "cursor": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "environmentId"
+        ],
+        "additionalProperties": false,
+        "dependentRequired": {
+          "cursor": [
+            "expectedBuildId"
+          ]
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "object",
+            "properties": {
+              "environmentId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "environmentName": {
+                "type": "string"
+              },
+              "buildId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "businessTimezone": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "environmentId",
+              "environmentName",
+              "buildId",
+              "businessTimezone"
+            ],
+            "additionalProperties": false
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "assetType": {
+                      "type": "string",
+                      "enum": [
+                        "METRIC"
+                      ]
+                    },
+                    "assetId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "description": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "granted": {
+                      "type": "boolean"
+                    },
+                    "resourceId": {
+                      "type": "string"
+                    },
+                    "queryName": {
+                      "type": "string"
+                    },
+                    "queryNameUnique": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "assetType",
+                    "assetId",
+                    "name",
+                    "label",
+                    "description",
+                    "granted",
+                    "resourceId",
+                    "queryName",
+                    "queryNameUnique"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "assetType": {
+                      "type": "string",
+                      "enum": [
+                        "DATASET"
+                      ]
+                    },
+                    "assetId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "description": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "granted": {
+                      "type": "boolean"
+                    },
+                    "resourceId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "assetType",
+                    "assetId",
+                    "name",
+                    "label",
+                    "description",
+                    "granted",
+                    "resourceId"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "assetType": {
+                      "type": "string",
+                      "enum": [
+                        "DIMENSION"
+                      ]
+                    },
+                    "assetId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "description": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "granted": {
+                      "type": "boolean"
+                    },
+                    "semanticModelId": {
+                      "type": "string"
+                    },
+                    "semanticModelName": {
+                      "type": "string"
+                    },
+                    "dimensionName": {
+                      "type": "string"
+                    },
+                    "datasetAssetId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "assetType",
+                    "assetId",
+                    "name",
+                    "label",
+                    "description",
+                    "granted",
+                    "semanticModelId",
+                    "semanticModelName",
+                    "dimensionName"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "scope",
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "list_ontology_objects",
+      "description": "按当前账号的数据集使用权浏览本体对象。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "environmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedBuildId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "keyword": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 20
+          },
+          "cursor": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "environmentId"
+        ],
+        "additionalProperties": false,
+        "dependentRequired": {
+          "cursor": [
+            "expectedBuildId",
+            "expectedRevision"
+          ]
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "object",
+            "properties": {
+              "environmentId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "environmentName": {
+                "type": "string"
+              },
+              "buildId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "businessTimezone": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "environmentId",
+              "environmentName",
+              "buildId",
+              "businessTimezone"
+            ],
+            "additionalProperties": false
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "objectId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "datasetAssetId": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "objectId",
+                "name",
+                "description",
+                "datasetAssetId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "scope",
+          "items",
+          "nextCursor",
+          "revision"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "get_ontology_topology",
+      "description": "读取可见对象的直接入边和出边，以及当前构建的已保存绑定状态。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "environmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedBuildId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "objectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetObjectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 20
+          },
+          "cursor": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "environmentId",
+          "expectedBuildId",
+          "expectedRevision",
+          "objectId"
+        ],
+        "additionalProperties": false,
+        "dependentRequired": {
+          "cursor": [
+            "expectedBuildId",
+            "expectedRevision"
+          ]
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "object",
+            "properties": {
+              "environmentId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "environmentName": {
+                "type": "string"
+              },
+              "buildId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "businessTimezone": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "environmentId",
+              "environmentName",
+              "buildId",
+              "businessTimezone"
+            ],
+            "additionalProperties": false
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "relationId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "objectId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "objectName": {
+                      "type": "string"
+                    },
+                    "propertyId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "propertyName": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "objectId",
+                    "objectName",
+                    "propertyId",
+                    "propertyName"
+                  ],
+                  "additionalProperties": false
+                },
+                "target": {
+                  "type": "object",
+                  "properties": {
+                    "objectId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "objectName": {
+                      "type": "string"
+                    },
+                    "propertyId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "propertyName": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "objectId",
+                    "objectName",
+                    "propertyId",
+                    "propertyName"
+                  ],
+                  "additionalProperties": false
+                },
+                "cardinality": {
+                  "type": "string",
+                  "enum": [
+                    "ONE_TO_ONE",
+                    "MANY_TO_ONE",
+                    "ONE_TO_MANY"
+                  ]
+                },
+                "bindingStatus": {
+                  "type": "string",
+                  "enum": [
+                    "COMPATIBLE",
+                    "UNVERIFIED",
+                    "NEEDS_REPAIR"
+                  ]
+                }
+              },
+              "required": [
+                "relationId",
+                "name",
+                "description",
+                "source",
+                "target",
+                "cardinality",
+                "bindingStatus"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "bindingBuildId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "scope",
+          "items",
+          "nextCursor",
+          "revision",
+          "bindingBuildId"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "get_query_environment_source",
+      "description": "读取当前环境唯一生效部署的仓库、分支及完整提交号。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "environmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedBuildId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "environmentId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "environmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "environmentName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "repository": {
+            "type": "string",
+            "minLength": 1
+          },
+          "branchName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "activeBuildId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "activeCommitSha": {
+            "type": "string",
+            "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+          }
+        },
+        "required": [
+          "environmentId",
+          "environmentName",
+          "repository",
+          "branchName",
+          "activeBuildId",
+          "activeCommitSha"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "read_resource_source",
+      "description": "按固定构建分页读取资源关联的源码原文。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "environmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedBuildId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resourceId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "default": 0
+          }
+        },
+        "required": [
+          "environmentId",
+          "expectedBuildId",
+          "resourceId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "object",
+            "properties": {
+              "environmentId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "environmentName": {
+                "type": "string"
+              },
+              "buildId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "businessTimezone": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "environmentId",
+              "environmentName",
+              "buildId",
+              "businessTimezone"
+            ],
+            "additionalProperties": false
+          },
+          "resourceId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "content": {
+                "type": "string"
+              },
+              "nextOffset": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 2147483647
+              }
+            },
+            "required": [
+              "path",
+              "content",
+              "nextOffset"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "scope",
+          "resourceId",
+          "source"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    }
+  ]
+}
