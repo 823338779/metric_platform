@@ -25,18 +25,13 @@ class MetricMcpQueryTest {
     final MetricMcpTools tools =
             new MetricMcpTools(
                     environments,
-                    ownership,
-                    gateway,
-                    access,
                     new QueryService(
                             gateway,
                             mock(EnvironmentBuildGateway.class),
                             audit,
                             ownership,
                             access,
-                            policies),
-                    mock(AssetDiscoveryService.class),
-                    mock(com.metricplatform.ontology.OntologyDiscoveryService.class));
+                            policies));
     final Map<String, Object> args =
             new HashMap<>(
                     Map.of(
@@ -76,9 +71,9 @@ class MetricMcpQueryTest {
     }
 
     @Test
-    void deniedAfterDiscoveryDoesNotQuery() {
+    void deniedMetricDoesNotQuery() {
         doThrow(new SecurityException()).when(access).check(eq(build), any());
-        assertThatThrownBy(() -> tools.call("query_metrics", args))
+        assertThatThrownBy(() -> tools.queryMetrics(args))
                 .isInstanceOfSatisfying(
                         SecurityException.class,
                         e -> assertThat(MetricMcpServer.problem(e).code()).isEqualTo("FORBIDDEN"));
@@ -88,13 +83,12 @@ class MetricMcpQueryTest {
 
     @Test
     void retainsNativeValueTypes() {
-        args.put("dimensionOptionId", "orders__code");
         var rows = List.of(Arrays.<Object>asList("0001", null, "123.456789012345678901", false, 7));
-        when(gateway.query(eq(build), any()))
+        when(gateway.queryMetrics(eq(build), any(), any()))
                 .thenReturn(
                         new ResultPage(
                                 build,
-                                QueryMode.DIMENSION_VALUES,
+                                QueryMode.QUERY,
                                 "a",
                                 scope.businessTimezone(),
                                 Map.of(),
@@ -102,10 +96,10 @@ class MetricMcpQueryTest {
                                 List.of(),
                                 rows,
                                 true));
-        var result = JSON.valueToTree(tools.call("list_dimension_values", args));
+        var result = JSON.valueToTree(tools.queryMetrics(args));
         assertThat(result.get("rows")).isEqualTo(JSON.valueToTree(rows));
         assertThat(result.get("resultTruncated").booleanValue()).isTrue();
-        verify(audit).record(any(), eq(build), eq(user), eq("DIMENSION_VALUES"), eq("SUCCEEDED"));
+        verify(audit).record(any(), eq(build), eq(user), eq("QUERY"), eq("SUCCEEDED"));
     }
 
     @Test
@@ -140,7 +134,7 @@ class MetricMcpQueryTest {
                                 List.of(),
                                 List.of(),
                                 false));
-        var value = (Map<?, ?>) tools.call("query_metrics", args);
+        var value = (Map<?, ?>) tools.queryMetrics(args);
         var applied = (Map<?, ?>) value.get("appliedQuery");
         assertThat(applied.get("groupBy")).isEqualTo(groups);
         assertThat(applied.get("filters")).isEqualTo(args.get("filters"));
@@ -150,9 +144,9 @@ class MetricMcpQueryTest {
 
     @Test
     void discardsResultsAcrossDeploymentSwitch() {
-        when(environments.resolve(env, build))
-                .thenReturn(scope)
-                .thenThrow(QueryEnvironmentResolver.changed());
+        args.remove("expectedBuildId");
+        when(environments.resolve(env, null)).thenReturn(scope);
+        when(environments.resolve(env, build)).thenThrow(QueryEnvironmentResolver.changed());
         when(gateway.queryMetrics(eq(build), any(), any()))
                 .thenReturn(
                         new ResultPage(
@@ -165,7 +159,7 @@ class MetricMcpQueryTest {
                                 List.of(),
                                 List.of(),
                                 false));
-        assertThatThrownBy(() -> tools.call("query_metrics", args))
+        assertThatThrownBy(() -> tools.queryMetrics(args))
                 .isInstanceOfSatisfying(
                         RuntimeException.class,
                         e ->
@@ -181,7 +175,7 @@ class MetricMcpQueryTest {
                         new ErrorView(
                                 "SERVICE_AUTHENTICATION_FAILED", "服务凭据无效", false, null, build));
         when(gateway.queryMetrics(eq(build), any(), any())).thenThrow(failure);
-        assertThatThrownBy(() -> tools.call("query_metrics", args))
+        assertThatThrownBy(() -> tools.queryMetrics(args))
                 .isInstanceOfSatisfying(
                         BuildGateway.Failure.class,
                         e ->

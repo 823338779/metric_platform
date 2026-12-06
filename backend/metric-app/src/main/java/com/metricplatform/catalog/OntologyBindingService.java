@@ -401,23 +401,6 @@ public class OntologyBindingService {
                                         && policy.version().equals(report.policyVersion()));
     }
 
-    /** 只读取可复用证据，不发起仓库探查，也不写回绑定报告。 */
-    public Optional<BindingReport> savedReport(Scope scope, UUID build, long revision) {
-        long version = 0;
-        if (policy.active()) {
-            var target = assets.target(build);
-            if (target == null || !scope.environmentId().equals(target.environmentId()))
-                throw new IllegalStateException("无法核实绑定报告的部署目标");
-            var pointer = deployed.livePointer(target);
-            if (pointer == null || !build.equals(pointer.activeBuildId()))
-                throw QueryEnvironmentResolver.changed();
-            version = pointer.version();
-        }
-        // 管理端可因单项临时错误刷新全图；只读投影沿用各条关系自己的检查结果。
-        return currentReport(scope, build, revision, version)
-                .filter(r -> build.equals(r.buildId()) && r.revision() == revision);
-    }
-
     private static boolean canReuse(BindingReport report) {
         return report.findings().stream()
                 .noneMatch(

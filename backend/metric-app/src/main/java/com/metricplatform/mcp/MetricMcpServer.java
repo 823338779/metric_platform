@@ -2,7 +2,6 @@ package com.metricplatform.mcp;
 
 import com.metricplatform.catalog.BuildGateway;
 import com.metricplatform.identity.TenantScope;
-import com.metricplatform.ontology.OntologyDiscoveryService;
 import com.metricplatform.query.QueryService;
 import com.metricplatform.security.PlatformPrincipal;
 import io.modelcontextprotocol.common.McpTransportContext;
@@ -24,7 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
-/** 逐请求认证的远程只读工具。独立的 stdio 工具不参与注册。 */
+/** 逐请求认证的远程只读工具。 */
 @Configuration
 public class MetricMcpServer {
     public static final String PATH = "/api/mcp";
@@ -33,7 +32,6 @@ public class MetricMcpServer {
             SERVER = "metric-platform",
             VERSION = "1.0";
     private static final String DEPLOYMENT_CHANGED = "DEPLOYMENT_CHANGED",
-            ONTOLOGY_CHANGED = "ONTOLOGY_CHANGED",
             FORBIDDEN = "FORBIDDEN",
             UNDEPLOYED = "UNDEPLOYED",
             UNAVAILABLE = "UNAVAILABLE",
@@ -107,7 +105,7 @@ public class MetricMcpServer {
             var args = request.arguments() == null ? Map.<String, Object>of() : request.arguments();
             if (!McpJsonDefaults.getSchemaValidator().validate(tool.inputSchema(), args).valid())
                 throw new IllegalArgumentException("工具参数不符合输入契约");
-            var value = tools.call(tool.name(), args);
+            var value = tools.queryMetrics(args);
             return new CallToolResult(
                     List.of(new TextContent(JSON.writeValueAsString(value))), false, value, null);
         } catch (RuntimeException ex) {
@@ -121,8 +119,6 @@ public class MetricMcpServer {
     }
 
     static Problem problem(RuntimeException ex) {
-        if (ex instanceof OntologyDiscoveryService.RevisionChanged)
-            return new Problem(ONTOLOGY_CHANGED, "本体图已编辑，请重新读取对象", true);
         if (ex instanceof QueryService.MismatchedBuild)
             return new Problem(DEPLOYMENT_CHANGED, "生效构建已切换，请重新解析指标", true);
         if (ex instanceof BuildGateway.Failure failure) {

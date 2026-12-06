@@ -12,31 +12,16 @@
 | `backend/metric-app` | 登录与授权、环境管理、构建提交、目录和历史读取、查询代理及归因 |
 | `frontend` | 部署历史筛选、固定版本目录与查询界面 |
 | `api/openapi.yaml`、`api/mcp/` | 平台 HTTP 契约、远程 MCP 工具 Schema 和合成回执，构建时同步打包 |
-| `mcp/` | 独立安装的 stdio MCP 工具，使用登录账号调用平台 API |
 
 产品独立构建，不导入 Agent 或 dbt-service 的实现类。旧审计表、历史资源和已应用的迁移继续保留；这些记录不再驱动发布。
 
 ## MCP 客户端接入
 
-### 远程只读指标问答
+平台通过 Streamable HTTP 在 `/api/mcp` 提供 `query_metrics`，本地地址为 `http://127.0.0.1:8090/api/mcp`。每次请求使用平台签发的 Bearer 令牌，客户端同时接受 `application/json` 和 `text/event-stream`。跨主机部署使用 HTTPS。
 
-将客户端的 Streamable HTTP 地址设为平台地址加 `/api/mcp`，如本地的 `http://127.0.0.1:8090/api/mcp`。跨主机部署使用 HTTPS。客户端以固定只读账号调用 `POST /api/v1/auth/token`，在每个 MCP 请求的 Authorization 头中使用返回的 Bearer 令牌。账号与密码由客户端后端私有配置注入。请求接受 `application/json` 和 `text/event-stream`，使用 SDK 依次执行 initialize、initialized、tools/list 和 tools/call。
+首次调用 `query_metrics` 时传入 `environmentId` 和指标查询名列表 `metrics`。平台使用该环境当前生效的构建，在成功回执的 `scope.buildId` 返回实际构建 ID。环境尚未部署时返回 `UNDEPLOYED`。
 
-联调时在两个执行环境各部署一个构建，为同一只读账号授予测试指标和维度的使用权。先调用 `list_query_environments` 确认两项 READY 和各自的构建，再按环境执行搜索、精确定义、维度、维度值及查询。核对每次回执的环境、构建、时区及查询审计账号。首个搜索可省略预期构建，后续调用沿用回执中的构建。发布切换返回 `DEPLOYMENT_CHANGED`，客户端在原环境重新搜索。授权撤销后取数返回 `FORBIDDEN`。这两项都是 MCP 工具错误，账号令牌无效则返回 HTTP 401。源码可通过 read_resource_source 逐页读取，复用当前环境及生效构建的校验。十一项工具及原生值、空行和 EXPLAIN 回执见[指标问答契约](api/mcp/metric-qa.json)和[合成样例](api/mcp/examples.json)。
-
-使用 `search_assets` 浏览指标、登记维度及数据集。指标可取数需同时具有使用权且查询名唯一。读取定义使用该条目的 `resourceId`，查询时按指标发现合法维度并使用返回的 `optionId`。普通账号经 `list_ontology_objects` 和 `get_ontology_topology` 只能看到已获权数据集绑定的对象和两端均可见的直接关系。图续页需携带原构建及 `revision`。遇到 `ONTOLOGY_CHANGED` 时重新获取对象和关系，绑定状态 `UNVERIFIED` 表示当前版本暂无可复用证据。
-
-固定只读账号可以调用 `get_query_environment_source`。首查传入 `environmentId`，后续复核再传入首查取得的 `expectedBuildId`。平台按租户核实唯一生效目标，返回环境名称、无凭据的仓库地址、分支短名、`activeBuildId` 和完整 `activeCommitSha`。账号读取来源时不会触发 Git 刷新、部署或取数，资产使用权仍由原工具逐次检查。客户端用自己的只读 Git 连接核对远端分支。仓库有新提交但尚未部署时，平台仍返回原活动提交；相同提交重新部署为新构建时，携带旧构建的请求返回 `DEPLOYMENT_CHANGED`。
-
-客户端在握手工具清单中识别平台支持的能力。旧平台仍可列出环境，依赖 Git 校验的问数需要第十项来源能力。不能接受过渡期间问数暂停时，两端在同一维护窗口切换。回退平台后重新握手，客户端会提示来源能力缺失。独立 stdio 入口沿用原有协议。
-
-### 本地 stdio 工具
-
-在平台仓库的 `mcp/` 目录执行 `uv sync --frozen`。将客户端的 command 设为安装后的 `metric-platform-mcp` 绝对路径（Windows 位于 `.venv/Scripts`，Linux/macOS 位于 `.venv/bin`），args 留空，传输选择 stdio。也可使用同一虚拟环境的 Python，args 填 `["-m", "metric_platform_mcp"]`。
-
-通过客户端的进程环境注入 `METRIC_PLATFORM_URL`（平台地址，例如 `http://127.0.0.1:8090`）和 `METRIC_PLATFORM_TOKEN`（平台登录接口签发的账号访问令牌）。远程连接使用 HTTPS。令牌到期后更新客户端环境并重启 MCP 进程。由旧版本迁移时，替换原 `dbt-metricflow-mcp` 命令及两项环境变量。
-
-`tools/list` 可发现部署、目录搜索、资源详情、可用维度、指标查询、提交构建和构建详情七个工具。查询权限与该账号在平台中的权限一致。提交构建需要管理者权限，使用 `environment_id` 和 `expected_config_version` 选择平台环境的配置版本。完整的调用顺序和幂等重试示例见[查询与构建示例](mcp/查询与构建示例.md)。
+同一次分析的后续查询把 `scope.buildId` 传入 `expectedBuildId`。如果生效构建已切换或撤下，平台返回 `DEPLOYMENT_CHANGED`。此时可省略 `expectedBuildId`，从新构建重新开始整组查询。默认模式为 `QUERY`，使用 `EXPLAIN` 可读取 SQL。账号缺少所选资产权限时返回 `FORBIDDEN`。[工具契约](api/mcp/metric-qa.json)和[调用样例](api/mcp/examples.json)包含完整参数与回执。
 
 ## 本地运行
 
@@ -187,8 +172,6 @@ docker run --rm -v "${restoreVolume}:/data" -v "${backupVolume}:/backups:ro" $gr
 ## 验证
 
 按改动范围选择验证命令，不必每轮依次运行后端、前端、构建和浏览器验收。后端使用系统 Maven；涉及事务的测试使用真实 Testcontainers PostgreSQL，需要 Docker。
-
-MCP 独立测试在 `mcp/` 目录运行 `uv run --frozen pytest -q`。设置 `MCP_INSPECTOR_ENTRY` 指向本机 MCP Inspector CLI 的 JavaScript 入口，可额外比对 Inspector 和 Python 客户端发现的工具以及读取的生效构建。
 
 在本仓库运行受影响模块的定向测试，例如引擎 HTTP 适配层：
 

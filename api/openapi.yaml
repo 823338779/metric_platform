@@ -11,7 +11,7 @@ paths:
     post:
       operationId: dispatchMetricMcp
       summary: 逐请求认证的只读指标 MCP 入口
-      description: 使用无会话 Streamable HTTP 承载 JSON-RPC。客户端同时接受 application/json 和 text/event-stream。get_query_environment_source 返回唯一生效部署的仓库、分支、构建和完整提交号，可携带 expectedBuildId 复核。read_resource_source 按当前生效构建返回资源关联源码，沿用租户环境边界。十一项工具的输入输出契约位于 api/mcp/metric-qa.json。资产目录展示当前账号的使用权，本体仅展示绑定已授权数据集的对象和两端可见的关系。业务失败通过工具结果 isError 及文本 JSON 返回。
+      description: 通过无会话 Streamable HTTP 提供 query_metrics。客户端同时接受 application/json 和 text/event-stream。输入输出契约位于 api/mcp/metric-qa.json。业务失败通过工具结果 isError 及文本 JSON 返回。
       security: [{bearerAuth: []}]
       requestBody:
         required: true
