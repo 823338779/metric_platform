@@ -23,7 +23,7 @@ public class AgentAccessTokenController {
     static final String PATH = "/api/v1/tenant/accounts/{userId}/agent-tokens";
     private static final String TOKEN_PATH = "/{tokenId}";
 
-    /** 限定租户和只读账号的令牌管理服务。 */
+    /** 管理当前租户管理员本人及只读账号的令牌。 */
     private final AgentAccessTokenService service;
 
     public record Create(@NotBlank @Size(max = 120) String name, Instant expiresAt) {}

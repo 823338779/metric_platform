@@ -5,12 +5,14 @@ import { createHttpClient, ApiProblem } from '../../api/httpClient';
 import { getAuthSession, type AuthIdentity } from '../../api/auth';
 import { AssetGrantPanel } from './AssetAccess';
 import { AccountAttributesButton } from './AccountAttributes';
+import { AgentAccessTokens } from './AgentAccessTokens';
 import './accounts.css';
 
 export const ACCOUNTS_PATH = '/tenant/accounts';
 
 export function TenantAccountsPage() {
   const [creating, setCreating] = useState(false);
+  const [showMyTokens, setShowMyTokens] = useState(false);
   const [created, setCreated] = useState<AuthIdentity | null>(null);
   const identity = getAuthSession()?.identity;
   if (identity?.role !== 'TENANT_MANAGER') return <p>无权访问此页面</p>;
@@ -24,8 +26,9 @@ export function TenantAccountsPage() {
             <ApartmentOutlined aria-hidden /> 当前租户 <code>{identity.tenant_id}</code>
           </p>
         </div>
-        <Space>
+        <Space wrap>
           <AccountAttributesButton accountId={identity.identityId} label="我的查询属性" />
+          <Button onClick={() => setShowMyTokens(true)}>我的 Agent 访问令牌</Button>
           <Button
             type="primary"
             icon={<PlusOutlined aria-hidden />}
@@ -37,6 +40,16 @@ export function TenantAccountsPage() {
       </header>
       {created && <Alert type="success" showIcon role="status" title="只读账号已创建" />}
       <AssetGrantPanel key={created?.identityId} initialId={created?.identityId} />
+      {showMyTokens && (
+        <Modal
+          open
+          title="我的 Agent 访问令牌"
+          footer={null}
+          onCancel={() => setShowMyTokens(false)}
+        >
+          <AgentAccessTokens key={identity.identityId} accountId={identity.identityId} />
+        </Modal>
+      )}
       {creating && (
         <CreateAccount
           onCancel={() => setCreating(false)}

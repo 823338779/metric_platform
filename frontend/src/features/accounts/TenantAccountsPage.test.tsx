@@ -54,6 +54,38 @@ it('creates a read-only account using the current manager session', async () => 
   expect((screen.getByLabelText('初始密码') as HTMLInputElement).value).toBe('');
 });
 
+it('issues a token for the signed-in manager without selecting a reader', async () => {
+  saveAuthSession({
+    accessToken: 'fixture',
+    tokenType: 'Bearer',
+    expiresIn: 3600,
+    identity: {
+      identityId: 'manager-id',
+      subject: 'admin',
+      displayName: '管理者',
+      authVersion: 1,
+      role: 'TENANT_MANAGER',
+      tenant_id: 'tn',
+    },
+  });
+  const fetcher = vi.fn(async (_url: string, init: RequestInit) =>
+    init.method === 'POST'
+      ? Response.json({ token: { id: 'id', name: '我的 Agent' }, accessToken: 'mpat_fixture' })
+      : Response.json([]),
+  );
+  vi.stubGlobal('fetch', fetcher);
+  render(<TenantAccountsPage />);
+  fireEvent.click(screen.getByRole('button', { name: '我的 Agent 访问令牌' }));
+  await screen.findByText('暂无令牌');
+  fireEvent.change(screen.getByLabelText('令牌名称'), { target: { value: '我的 Agent' } });
+  fireEvent.click(screen.getByRole('button', { name: '生成令牌' }));
+  expect(await screen.findByText('mpat_fixture')).toBeTruthy();
+  expect(fetcher).toHaveBeenCalledWith(
+    '/api/v1/tenant/accounts/manager-id/agent-tokens',
+    expect.objectContaining({ method: 'POST' }),
+  );
+});
+
 it.each([
   ['owner', '我的查询属性'],
   ['reader-id', '查询属性'],

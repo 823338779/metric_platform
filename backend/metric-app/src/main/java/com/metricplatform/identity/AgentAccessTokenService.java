@@ -45,7 +45,7 @@ public class AgentAccessTokenService {
 
     @Transactional
     public Issued issue(PlatformPrincipal actor, UUID identityId, String name, Instant expiresAt) {
-        User user = reader(actor, identityId);
+        User user = tokenOwner(actor, identityId);
         if (!ACTIVE.equals(user.status())) throw notFound();
         Instant now = clock.instant();
         if (expiresAt != null && !expiresAt.isAfter(now)) {
@@ -63,25 +63,27 @@ public class AgentAccessTokenService {
 
     @Transactional(readOnly = true)
     public List<AgentCredential> list(PlatformPrincipal actor, UUID identityId) {
-        reader(actor, identityId);
+        tokenOwner(actor, identityId);
         return identities.listAgentCredentials(identityId);
     }
 
     @Transactional
     public void revoke(PlatformPrincipal actor, UUID identityId, UUID tokenId) {
-        reader(actor, identityId);
+        tokenOwner(actor, identityId);
         if (identities.findAgentCredential(identityId, tokenId) == null) throw notFound();
         if (identities.revokeAgentCredential(identityId, tokenId, clock.instant())) {
             audit(actor, REVOKED, identityId, tokenId);
         }
     }
 
-    private User reader(PlatformPrincipal actor, UUID identityId) {
+    private User tokenOwner(PlatformPrincipal actor, UUID identityId) {
         // 账号存储依赖认证过滤器建立的租户范围。
         actor.requireManager();
         TenantScope.require(actor.tenantId());
         User user = identities.findById(identityId);
-        if (user == null || identities.membership(identityId).manager()) throw notFound();
+        if (user == null
+                || (!actor.identityId().equals(identityId)
+                        && identities.membership(identityId).manager())) throw notFound();
         return user;
     }
 
@@ -97,6 +99,6 @@ public class AgentAccessTokenService {
     }
 
     private static ResponseStatusException notFound() {
-        return new ResponseStatusException(HttpStatus.NOT_FOUND, "只读账号或令牌不存在");
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "账号或令牌不存在");
     }
 }

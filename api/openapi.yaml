@@ -386,7 +386,7 @@ paths:
     parameters:
       - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
     get:
-      summary: 列出本租户指定只读账号的 Agent 静态令牌
+      summary: 列出管理员本人或本租户只读账号的 Agent 静态令牌
       operationId: listAgentAccessTokens
       security: [{bearerAuth: []}]
       responses:
@@ -397,9 +397,9 @@ paths:
               schema: {type: array, items: {$ref: '#/components/schemas/AgentTokenMetadata'}}
         '401': {description: 登录令牌无效}
         '403': {description: 需要租户管理者权限}
-        '404': {description: 只读账号不存在}
+        '404': {description: 目标账号不存在}
     post:
-      summary: 为本租户指定只读账号签发静态 Agent 令牌
+      summary: 为管理员本人或本租户只读账号签发静态 Agent 令牌
       operationId: issueAgentAccessToken
       security: [{bearerAuth: []}]
       requestBody:
@@ -426,20 +426,20 @@ paths:
         '400': {description: 令牌名称或有效期不合法}
         '401': {description: 登录令牌无效}
         '403': {description: 需要租户管理者权限}
-        '404': {description: 已启用的只读账号不存在}
+        '404': {description: 已启用的目标账号不存在}
   /api/v1/tenant/accounts/{userId}/agent-tokens/{tokenId}:
     parameters:
       - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
       - {name: tokenId, in: path, required: true, schema: {type: string, format: uuid}}
     delete:
-      summary: 撤销本租户指定只读账号的静态 Agent 令牌
+      summary: 撤销管理员本人或本租户只读账号的静态 Agent 令牌
       operationId: revokeAgentAccessToken
       security: [{bearerAuth: []}]
       responses:
         '204': {description: 令牌已撤销}
         '401': {description: 登录令牌无效}
         '403': {description: 需要租户管理者权限}
-        '404': {description: 只读账号或令牌不存在}
+        '404': {description: 账号或令牌不存在}
   /api/v1/assets:
     get:
       summary: 列出本租户当前已部署资产及本人使用权限

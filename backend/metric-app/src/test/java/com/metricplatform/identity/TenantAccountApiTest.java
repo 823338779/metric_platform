@@ -12,6 +12,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -59,13 +61,25 @@ class TenantAccountApiTest {
                         .asText();
         String managerToken = login(manager, tenant, "TENANT_MANAGER");
         // 运维请求即使同时携带有效业务令牌，仍按独立凭据开通新租户。
+        String otherManager = account();
         mvc.perform(
                         post("/api/ops/tenants")
                                 .header("Authorization", managerToken)
                                 .header("X-Operations-Token", "fixture-only")
                                 .contentType("application/json")
-                                .content(account()))
+                                .content(otherManager))
                 .andExpect(status().isCreated());
+        String otherName = new ObjectMapper().readTree(otherManager).get("username").asText();
+        UUID otherId;
+        try (var scope = TenantScope.open(identities.findLoginTenant(otherName))) {
+            otherId = identities.findByUsername(otherName).id();
+        }
+        mvc.perform(
+                        post(ACCOUNTS + "/" + otherId + "/agent-tokens")
+                                .header("Authorization", managerToken)
+                                .contentType("application/json")
+                                .content("{\"name\":\"agent\"}"))
+                .andExpect(status().isNotFound());
         String reader = account();
         mvc.perform(
                         post(ACCOUNTS)
@@ -134,8 +148,10 @@ class TenantAccountApiTest {
                 .andExpect(status().isUnauthorized());
     }
 
-    @Test
-    void staticCredentialCanBeUsedRepeatedlyAndRevokedWithRedisEnabled() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void staticCredentialCanBeUsedRepeatedlyAndRevokedWithRedisEnabled(boolean forSelf)
+            throws Exception {
         String manager = account();
         ObjectMapper json = new ObjectMapper();
         String tenant =
@@ -154,20 +170,20 @@ class TenantAccountApiTest {
                         .get("tenant_id")
                         .asText();
         String authorization = login(manager, tenant, "TENANT_MANAGER");
-        String reader =
+        var targetRequest =
+                forSelf
+                        ? get("/api/v1/auth/me")
+                        : post(ACCOUNTS).contentType("application/json").content(account());
+        String targetId =
                 json.readTree(
-                                mvc.perform(
-                                                post(ACCOUNTS)
-                                                        .header("Authorization", authorization)
-                                                        .contentType("application/json")
-                                                        .content(account()))
-                                        .andExpect(status().isCreated())
+                                mvc.perform(targetRequest.header("Authorization", authorization))
+                                        .andExpect(status().is(forSelf ? 200 : 201))
                                         .andReturn()
                                         .getResponse()
                                         .getContentAsString())
                         .get("identityId")
                         .asText();
-        String path = ACCOUNTS + "/" + reader + "/agent-tokens";
+        String path = ACCOUNTS + "/" + targetId + "/agent-tokens";
         mvc.perform(
                         post(path)
                                 .header("Authorization", authorization)
@@ -193,12 +209,19 @@ class TenantAccountApiTest {
         String bearer = "Bearer " + token;
         mvc.perform(get("/api/v1/auth/me").header("Authorization", bearer))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.identityId").value(reader))
+                .andExpect(jsonPath("$.identityId").value(targetId))
+                .andExpect(jsonPath("$.role").value(forSelf ? "TENANT_MANAGER" : "READ_ONLY"))
                 .andExpect(jsonPath("$.credential.type").value("AGENT_ACCESS"))
                 .andExpect(jsonPath("$.credential.id").value(credentialId));
         mvc.perform(get("/api/v1/auth/me").header("Authorization", bearer))
                 .andExpect(status().isOk());
         mvc.perform(get("/api/v1/assets").header("Authorization", bearer))
+                .andExpect(status().isForbidden());
+        mvc.perform(
+                        post(path)
+                                .header("Authorization", bearer)
+                                .contentType("application/json")
+                                .content("{\"name\":\"another\"}"))
                 .andExpect(status().isForbidden());
         mvc.perform(get(path).header("Authorization", authorization))
                 .andExpect(status().isOk())

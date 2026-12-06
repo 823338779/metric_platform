@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import { createHttpClient } from '../../api/httpClient';
 
 type TokenMetadata = {
@@ -11,6 +11,7 @@ type Issued = { token: TokenMetadata; accessToken: string };
 
 export function AgentAccessTokens({ accountId }: { accountId: string }) {
   const path = `/tenant/accounts/${encodeURIComponent(accountId)}/agent-tokens`;
+  const formId = useId();
   const [tokens, setTokens] = useState<TokenMetadata[] | null>(null);
   const [name, setName] = useState('');
   const [expiry, setExpiry] = useState('');
@@ -70,17 +71,17 @@ export function AgentAccessTokens({ accountId }: { accountId: string }) {
     <section aria-label="Agent 访问令牌">
       {error && <p role="alert">{error}</p>}
       <form className="account-form" onSubmit={issue}>
-        <label htmlFor="agent-token-name">令牌名称</label>
+        <label htmlFor={`${formId}-name`}>令牌名称</label>
         <input
-          id="agent-token-name"
+          id={`${formId}-name`}
           required
           maxLength={120}
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
-        <label htmlFor="agent-token-expiry">到期时间（留空为永不过期）</label>
+        <label htmlFor={`${formId}-expiry`}>到期时间（留空为永不过期）</label>
         <input
-          id="agent-token-expiry"
+          id={`${formId}-expiry`}
           type="datetime-local"
           value={expiry}
           onChange={(e) => setExpiry(e.target.value)}

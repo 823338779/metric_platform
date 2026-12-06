@@ -143,12 +143,10 @@ public class PlatformAuthenticationService {
                 || user.authVersion() != token.authVersion()) {
             throw invalidCredentials();
         }
-        PlatformPrincipal principal = principal(user, token);
-        if (agent && principal.manager()) throw invalidCredentials();
-        return principal;
+        return principal(user, token);
     }
 
-    /** 仅由已校验本租户只读账号的签发流程调用。 */
+    /** 仅由已校验目标账号的签发流程调用。 */
     public String createAgentCredential(AgentCredential credential, long authVersion) {
         String rawToken = AGENT_PREFIX + newToken();
         identities.saveAgentCredential(credential, hash(rawToken), authVersion);
