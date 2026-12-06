@@ -7,27 +7,6 @@ x-protocol-version: execution-snapshot
 x-supported-protocols:
   - execution-snapshot
 paths:
-  /api/mcp:
-    post:
-      operationId: dispatchMetricMcp
-      summary: 逐请求认证的只读指标 MCP 入口
-      description: 通过无会话 Streamable HTTP 提供 query_metrics。客户端同时接受 application/json 和 text/event-stream。输入输出契约位于 api/mcp/metric-qa.json。业务失败通过工具结果 isError 及文本 JSON 返回。
-      security: [{bearerAuth: []}]
-      requestBody:
-        required: true
-        content:
-          application/json: {schema: {type: object}}
-      responses:
-        '200':
-          description: JSON-RPC 响应，成功工具回执包含 structuredContent 和文本兼容表示
-          content:
-            application/json: {schema: {type: object}}
-        '202': {description: 已接收 MCP 通知}
-        '400': {description: 协议请求或 Accept 头无效}
-        '401': {description: 账号令牌缺失、失效或过期}
-        '403': {description: 请求来源未获允许}
-        '413': {description: 请求超过传输限制}
-        '415': {description: 请求类型不是 application/json}
   /api/dbt/environments/{environmentId}/ontology:
     parameters:
     - {name: environmentId, in: path, required: true, schema: {type: string, format: uuid}}

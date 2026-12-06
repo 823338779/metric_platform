@@ -1,6 +1,6 @@
 # Metric Platform
 
-指标平台负责登录认证、构建与部署历史展示，以及固定 `buildId` 的目录、可用维度和查询。dbt-service 是构建事实、有效部署、目录和查询执行的唯一权威。单用户 Agent 通过平台公共只读 MCP 接口查询。平台提交环境执行快照，构建和部署由 dbt-service 执行。
+指标平台负责登录认证、构建与部署历史展示，以及固定 `buildId` 的目录、可用维度和查询。dbt-service 是构建事实、有效部署、目录和查询执行的唯一权威。Agent 通过平台 REST 接口查询指标。平台提交环境执行快照，构建和部署由 dbt-service 执行。
 
 ## 模块边界
 
@@ -11,17 +11,13 @@
 | `backend/metric-persistence` | 账号、环境版本、构建归属、资产授权和审计的持久化及 Flyway 迁移 |
 | `backend/metric-app` | 登录与授权、环境管理、构建提交、目录和历史读取、查询代理及归因 |
 | `frontend` | 部署历史筛选、固定版本目录与查询界面 |
-| `api/openapi.yaml`、`api/mcp/` | 平台 HTTP 契约、远程 MCP 工具 Schema 和合成回执，构建时同步打包 |
+| `api/openapi.yaml` | 平台 REST 接口契约，构建时同步打包 |
 
 产品独立构建，不导入 Agent 或 dbt-service 的实现类。旧审计表、历史资源和已应用的迁移继续保留；这些记录不再驱动发布。
 
-## MCP 客户端接入
+## REST 指标查询
 
-平台通过 Streamable HTTP 在 `/api/mcp` 提供 `query_metrics`，本地地址为 `http://127.0.0.1:8090/api/mcp`。每次请求使用平台签发的 Bearer 令牌，客户端同时接受 `application/json` 和 `text/event-stream`。跨主机部署使用 HTTPS。
-
-首次调用 `query_metrics` 时传入 `environmentId` 和指标查询名列表 `metrics`。平台使用该环境当前生效的构建，在成功回执的 `scope.buildId` 返回实际构建 ID。环境尚未部署时返回 `UNDEPLOYED`。
-
-同一次分析的后续查询把 `scope.buildId` 传入 `expectedBuildId`。如果生效构建已切换或撤下，平台返回 `DEPLOYMENT_CHANGED`。此时可省略 `expectedBuildId`，从新构建重新开始整组查询。默认模式为 `QUERY`，使用 `EXPLAIN` 可读取 SQL。账号缺少所选资产权限时返回 `FORBIDDEN`。[工具契约](api/mcp/metric-qa.json)和[调用样例](api/mcp/examples.json)包含完整参数与回执。
+使用平台登录令牌作为 Bearer 凭据。通过 `GET /api/v1/assets` 找到目标环境已发布指标的查询名与 `buildId`，向 `POST /api/dbt/builds/{buildId}/queries` 提交查询。例如查询成交额可传 `{"mode":"QUERY","metrics":["sales_amount"],"limit":1000}`。需要分组或过滤时，先用同一构建和指标集合请求 `POST /api/dbt/builds/{buildId}/available-dimensions`。请求和响应字段见[公开契约](api/openapi.yaml)。
 
 ## 本地运行
 
@@ -62,9 +58,9 @@ npm run dev
 
 ## Agent 访问令牌
 
-租户管理者可以在「账号管理」打开「我的 Agent 访问令牌」，为自己签发令牌；也可以选中本租户的启用只读账号，打开「Agent 访问令牌」为该账号签发。填写名称并选择到期时间，留空表示永不过期。令牌明文只在签发时展示一次，可复制到 Data Agent 的账号设置。保存的令牌可跨平台和 Agent 服务重启重复使用。需要轮换时，为同一账号生成新令牌、在 Agent 替换后撤销旧令牌。
+租户管理者可以在「账号管理」打开「我的 Agent 访问令牌」，为自己签发令牌；也可以选中本租户的启用只读账号，打开「Agent 访问令牌」为该账号签发。填写名称并选择到期时间，留空表示永不过期。令牌明文仅在签发时展示一次。
 
-Agent 令牌仅可作为 Bearer 凭据调用 `/api/mcp` 与 `GET /api/v1/auth/me`。平台按对应账号及租户执行现有权限校验，PostgreSQL 保存令牌哈希与元数据。管理员可在列表撤销令牌，后续请求立即失效。
+Agent 令牌仅可作为 Bearer 凭据调用 `GET /api/v1/auth/me`。平台按对应账号及租户执行现有权限校验，PostgreSQL 保存令牌哈希与元数据。管理员可在列表撤销令牌，后续请求立即失效。
 
 ## 租户开通与资产隔离
 

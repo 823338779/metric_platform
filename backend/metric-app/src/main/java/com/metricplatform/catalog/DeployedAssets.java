@@ -101,11 +101,6 @@ public class DeployedAssets {
         return pointer == null ? null : pointer.activeBuildId();
     }
 
-    /** 问答环境列表须区分确实未部署和无法证明归属的生效构建。 */
-    ActivePointer queryPointer(DeploymentKey key) {
-        return livePointer(key, true);
-    }
-
     /** 一次归属检查中固定的活动构建及指针版本。 */
     record ActivePointer(
             /** 已通过环境和租户归属校验的生效构建。 */
@@ -116,10 +111,6 @@ public class DeployedAssets {
             String activeCommitSha) {}
 
     ActivePointer livePointer(DeploymentKey key) {
-        return livePointer(key, false);
-    }
-
-    private ActivePointer livePointer(DeploymentKey key, boolean requireOwnership) {
         DeploymentTargetView current;
         try {
             current = service.current(key);
@@ -132,15 +123,8 @@ public class DeployedAssets {
                 || !key.repository().equals(current.repository()))
             throw new IllegalStateException("部署目标不匹配");
         UUID build = current.activeBuildId();
-        if (build == null) {
-            if (requireOwnership && current.activeCommitSha() != null)
-                throw new IllegalStateException("部署目标缺少生效构建");
+        if (build == null || !ownership.hasBuild(TenantScope.require(), key.environmentId(), build))
             return null;
-        }
-        if (!ownership.hasBuild(TenantScope.require(), key.environmentId(), build)) {
-            if (requireOwnership) throw new IllegalStateException("无法核实环境生效构建的租户归属");
-            return null;
-        }
         return new ActivePointer(build, current.version(), current.activeCommitSha());
     }
 
