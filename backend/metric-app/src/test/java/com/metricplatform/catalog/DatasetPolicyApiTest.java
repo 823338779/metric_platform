@@ -35,6 +35,7 @@ class DatasetPolicyApiTest {
             ORDERS = "orders",
             HISTORICAL_NODE = "model.old.orders",
             NODE = "model.current.orders",
+            PRIVATE_NODE = "model.shop.private_orders",
             DATASET = "DATASET",
             METRIC = "METRIC",
             SALES = "sales",
@@ -131,9 +132,15 @@ class DatasetPolicyApiTest {
                 target,
                 List.of(
                         new Entry(DATASET, node, "", ORDERS, "fqn:shop.orders"),
+                        new Entry(
+                                DATASET,
+                                PRIVATE_NODE,
+                                "",
+                                "private_orders",
+                                "fqn:shop.private_orders"),
                         new Entry(METRIC, "metric.shop.sales", "", SALES, "")));
         return assets.members(version, manager.identityId()).stream()
-                .filter(member -> DATASET.equals(member.entry().kind()))
+                .filter(member -> node.equals(member.entry().nodeId()))
                 .findFirst()
                 .orElseThrow()
                 .assetId();
@@ -163,6 +170,76 @@ class DatasetPolicyApiTest {
         try (var scope = TenantScope.open(account.tenantId())) {
             return resolver.resolve(version, account);
         }
+    }
+
+    private ResultActions sql(String token, UUID version, String body) throws Exception {
+        return mvc.perform(
+                post("/api/dbt/builds/" + version + "/sql-queries")
+                        .header(AUTH, token)
+                        .contentType(JSON)
+                        .content(body));
+    }
+
+    @Test
+    void sqlUsesOnlyReadableDatasetsAndTheCallersPolicies() throws Exception {
+        String query = "select store from orders";
+        String body = "{\"sql\":\"" + query + "\"}";
+        sql(FOREIGN, build, body).andExpect(status().isNotFound());
+        sql(READER, build, body).andExpect(status().isForbidden());
+        try (var scope = TenantScope.open(manager.tenantId())) {
+            assertThat(database.auditedUser(build)).isEqualTo(reader.identityId());
+            assets.grant(reader.identityId(), asset);
+        }
+        sql(OWNER, old, body).andExpect(status().isGone());
+        verify(gateway, never()).querySql(any(), any());
+        save(OWNER, build, reader.identityId(), COST).andExpect(status().isOk());
+        var expected = new SqlQueryEnvelope(query, 1000, List.of(NODE), resolve(build, reader));
+        assertThat(expected.policy().columnRules())
+                .containsExactly(new ColumnRule(NODE, List.of(COST)));
+        assertThat(expected.policy().rowRules())
+                .containsExactly(new RowRule(NODE, STORE, VARCHAR, "IN", List.of()));
+        var result =
+                new SqlQueryResult(
+                        build,
+                        "a".repeat(40),
+                        List.of(new SqlColumn(STORE, VARCHAR)),
+                        List.of(List.of("001")),
+                        false);
+        when(gateway.querySql(build, expected)).thenReturn(result);
+        sql(READER, build, body)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.buildId").value(build.toString()))
+                .andExpect(jsonPath("$.commitSha").value(result.commitSha()))
+                .andExpect(jsonPath("$.columns[0].name").value(STORE))
+                .andExpect(jsonPath("$.columns[0].type").value(VARCHAR))
+                .andExpect(jsonPath("$.rows[0][0]").value("001"))
+                .andExpect(jsonPath("$.resultTruncated").value(false));
+        var managerQuery =
+                new SqlQueryEnvelope(
+                        query, 1, List.of(NODE, PRIVATE_NODE), resolve(build, manager));
+        assertThat(managerQuery.policy().rowRules()).isEqualTo(expected.policy().rowRules());
+        when(gateway.querySql(build, managerQuery)).thenReturn(result);
+        sql(OWNER, build, "{\"sql\":\"" + query + "\",\"limit\":1}").andExpect(status().isOk());
+        verify(gateway).querySql(build, expected);
+        verify(gateway).querySql(build, managerQuery);
+    }
+
+    @Test
+    void sqlRechecksDeploymentAfterResolvingPolicy() throws Exception {
+        save(OWNER, build, manager.identityId(), COST).andExpect(status().isOk());
+        when(gateway.resource(build, NODE))
+                .thenAnswer(
+                        call -> {
+                            when(pointer.activeBuildId()).thenReturn(old);
+                            return new ResourceView(
+                                    build,
+                                    NODE,
+                                    Map.of(),
+                                    null,
+                                    Map.of(STORE, VARCHAR, COST, MONEY));
+                        });
+        sql(OWNER, build, "{\"sql\":\"select store from orders\"}").andExpect(status().isGone());
+        verify(gateway, never()).querySql(any(), any());
     }
 
     @Test

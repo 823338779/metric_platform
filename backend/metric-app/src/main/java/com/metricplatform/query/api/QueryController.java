@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 public class QueryController {
     public static final String ROOT = "/api/dbt";
     public static final String SUBMIT = "/builds/{buildId}/queries";
+    public static final String SQL = "/builds/{buildId}/sql-queries";
 
     /** 绑定登录身份的查询用例。 */
     private final QueryService service;
@@ -22,5 +23,10 @@ public class QueryController {
     public ResponseEntity<ResultPage> submit(
             @PathVariable UUID buildId, @RequestBody String request) {
         return ResponseEntity.ok(service.submit(buildId, request).result());
+    }
+
+    @PostMapping(QueryController.SQL)
+    public SqlQueryResult submitSql(@PathVariable UUID buildId, @RequestBody String request) {
+        return service.submitSql(buildId, request);
     }
 }

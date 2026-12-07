@@ -1262,6 +1262,49 @@ paths:
                 $ref: '#/components/schemas/Problem'
       security:
         - bearerAuth: []
+  /api/dbt/builds/{buildId}/sql-queries:
+    post:
+      summary: 对已发布的数据集执行只读 SQL
+      description: 平台根据当前账号和生效构建解析可读数据集及行列权限。执行服务核验 SQL 中每一次物理读取，并在连接和聚合前应用对应数据集的行过滤。任一数据集或业务列未获授权时整条查询被拒绝。
+      operationId: submitDatasetSql
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: buildId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DatasetSqlRequest'
+      responses:
+        '200':
+          description: 固定构建的查询结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DatasetSqlResult'
+        '403':
+          description: 当前账号缺少所读取的数据集或字段权限
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 无法验证查询或数据集权限
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        default:
+          description: 查询请求、构建、认证或执行错误
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/dbt/builds/{buildId}/catalog:
     get:
       summary: 读取固定构建的原生资源列表
@@ -2413,6 +2456,33 @@ components:
       - buildId
       - resourceId
       - resource
+    DatasetSqlRequest:
+      type: object
+      additionalProperties: false
+      required: [sql]
+      properties:
+        sql: {type: string, minLength: 1, maxLength: 65536, description: 引用已发布 dbt 数据集的单条只读 StarRocks SQL}
+        limit: {type: integer, minimum: 1, maximum: 10000, default: 1000}
+    DatasetSqlResult:
+      type: object
+      additionalProperties: false
+      required: [buildId, commitSha, columns, rows, resultTruncated]
+      properties:
+        buildId: {type: string, format: uuid}
+        commitSha: {type: [string, 'null']}
+        columns:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, type]
+            properties:
+              name: {type: string}
+              type: {type: string}
+        rows:
+          type: array
+          items: {type: array, items: {}}
+        resultTruncated: {type: boolean}
     ResultPage:
       oneOf:
       - $ref: '#/components/schemas/MetricQueryResult'

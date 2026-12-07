@@ -254,6 +254,24 @@ public final class BuildContracts {
             /** 指标查询参数。 */ QueryRequest query,
             /** 服务端解析的账号策略。 */ DatasetPolicyContext policy) {}
 
+    public record SqlQueryRequest(String sql, int limit) {}
+
+    /** SQL 正文由调用方提供，数据集范围和行列规则由平台在同一快照中解析。 */
+    public record SqlQueryEnvelope(
+            String sql,
+            int limit,
+            List<String> allowedDatasetNodeIds,
+            DatasetPolicyContext policy) {}
+
+    public record SqlColumn(String name, String type) {}
+
+    public record SqlQueryResult(
+            UUID buildId,
+            String commitSha,
+            List<SqlColumn> columns,
+            List<List<Object>> rows,
+            Boolean resultTruncated) {}
+
     /** 以字段区分两种引擎原生分组形式，传输时不增加类型标记。 */
     @JsonTypeInfo(use = JsonTypeInfo.Id.DEDUCTION)
     @JsonSubTypes({

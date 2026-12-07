@@ -30,6 +30,21 @@ public class DatasetPolicyResolver {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public DatasetPolicyContext resolve(UUID build, PlatformPrincipal actor) {
+        return resolveAccess(build, actor).policy();
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public SqlQueryEnvelope resolveSql(
+            UUID build, PlatformPrincipal actor, SqlQueryRequest request) {
+        var access = resolveAccess(build, actor);
+        if (access.readable().isEmpty()) throw new SecurityException("无权限查询数据集");
+        return new SqlQueryEnvelope(
+                request.sql(), request.limit(), access.readable(), access.policy());
+    }
+
+    private record DatasetAccess(List<String> readable, DatasetPolicyContext policy) {}
+
+    private DatasetAccess resolveAccess(UUID build, PlatformPrincipal actor) {
         TenantScope.require(actor.tenantId());
         UUID user = actor.identityId();
         policies.requireAccount(user, false);
@@ -40,6 +55,7 @@ public class DatasetPolicyResolver {
         // 无论底表是否单独授权，凡是固定构建的数据集成员都参与策略解析。
         var nodes = new HashMap<UUID, String>();
         var uniqueNodes = new HashSet<String>();
+        var readable = new ArrayList<String>();
         for (var member : assets.members(build, user)) {
             if (!DeployedAssets.DATASET.equals(member.entry().kind())) continue;
             var node = member.entry().nodeId();
@@ -49,6 +65,7 @@ public class DatasetPolicyResolver {
                     || !uniqueNodes.add(node)
                     || nodes.put(member.assetId(), node) != null)
                 throw DatasetPolicyFields.unresolved(build);
+            if (actor.manager() || member.granted()) readable.add(node);
         }
         var ids = List.copyOf(nodes.keySet());
         var attributes = new EnumMap<Attribute, List<String>>(Attribute.class);
@@ -78,12 +95,14 @@ public class DatasetPolicyResolver {
             verifyType(build, node, rule.columnName(), rule.columnType(), fields);
             columns.computeIfAbsent(node, key -> new ArrayList<>()).add(rule.columnName());
         }
-        return new DatasetPolicyContext(
-                build,
-                List.copyOf(rows),
-                columns.entrySet().stream()
-                        .map(e -> new ColumnRule(e.getKey(), List.copyOf(e.getValue())))
-                        .toList());
+        var policy =
+                new DatasetPolicyContext(
+                        build,
+                        List.copyOf(rows),
+                        columns.entrySet().stream()
+                                .map(e -> new ColumnRule(e.getKey(), List.copyOf(e.getValue())))
+                                .toList());
+        return new DatasetAccess(List.copyOf(readable), policy);
     }
 
     private void checkUnmapped(UUID build, UUID environment, UUID user) {

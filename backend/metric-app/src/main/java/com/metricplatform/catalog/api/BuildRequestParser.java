@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.metricplatform.catalog.BuildContracts.QueryRequest;
+import com.metricplatform.catalog.BuildContracts.SqlQueryRequest;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -30,6 +31,7 @@ public final class BuildRequestParser {
             EXPLAIN = "EXPLAIN";
     private static final Pattern BOUND_NAME = Pattern.compile("[a-z][a-z0-9_]{0,62}");
     private static final int MAX_SELECTIONS = 100;
+    private static final int MAX_SQL_LENGTH = 65_536;
     private static final ObjectMapper MAPPER =
             new ObjectMapper()
                     .enable(
@@ -40,6 +42,37 @@ public final class BuildRequestParser {
                                     .USE_BIG_INTEGER_FOR_INTS);
 
     private BuildRequestParser() {}
+
+    public static SqlQueryRequest parseSql(String body) {
+        try {
+            JsonNode node =
+                    MAPPER.reader()
+                            .with(
+                                    DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY,
+                                    DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                            .readTree(body);
+            if (node == null
+                    || !node.isObject()
+                    || !node.has("sql")
+                    || node.size() != (node.has(LIMIT) ? 2 : 1))
+                throw new IllegalArgumentException("SQL 查询仅接受 sql 和 limit");
+            String sql = node.path("sql").textValue();
+            if (sql == null
+                    || sql.isBlank()
+                    || sql.codePointCount(0, sql.length()) > MAX_SQL_LENGTH)
+                throw new IllegalArgumentException("sql 必须是最多 65536 个字符的非空文本");
+            var limit = node.path(LIMIT);
+            if (!limit.isMissingNode()
+                    && (!limit.isIntegralNumber()
+                            || !limit.canConvertToInt()
+                            || limit.intValue() < 1
+                            || limit.intValue() > 10_000))
+                throw new IllegalArgumentException("limit 必须为 1 到 10000 之间的整数");
+            return new SqlQueryRequest(sql, limit.isMissingNode() ? 1000 : limit.intValue());
+        } catch (java.io.IOException e) {
+            throw new IllegalArgumentException("SQL 查询请求格式无效");
+        }
+    }
 
     public static <T> T parse(String body, Class<T> type) {
         try {

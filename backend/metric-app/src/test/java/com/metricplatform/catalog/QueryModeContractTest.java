@@ -13,6 +13,39 @@ class QueryModeContractTest {
     @ParameterizedTest
     @ValueSource(
             strings = {
+                "null",
+                "{}",
+                "{\"sql\":false}",
+                "{\"sql\":\"   \"}",
+                "{\"sql\":\"hello\",\"allowedDatasetNodeIds\":[]}",
+                "{\"sql\":\"hello\",\"policy\":null}",
+                "{\"sql\":\"hello\",\"limit\":100,\"extra\":null}",
+                "{\"sql\":\"hello\",\"limit\":null}",
+                "{\"sql\":\"hello\",\"limit\":\"5\"}",
+                "{\"sql\":\"hello\",\"limit\":1.1}",
+                "{\"sql\":\"hello\",\"limit\":0}",
+                "{\"sql\":\"hello\",\"limit\":10001}",
+                "{\"sql\":\"hello\",\"sql\":\"bye\"}",
+                "{\"sql\":\"hello\"} {}"
+            })
+    void sqlRejectsFieldsOutsideThePublicContract(String body) {
+        assertThatIllegalArgumentException().isThrownBy(() -> BuildRequestParser.parseSql(body));
+    }
+
+    @Test
+    void sqlLengthUsesUnicodeCodePointsAndLimitIsBounded() {
+        String sql = "😀".repeat(65_536);
+        assertThat(BuildRequestParser.parseSql("{\"sql\":\"" + sql + "\"}").limit())
+                .isEqualTo(1000);
+        assertThat(BuildRequestParser.parseSql("{\"sql\":\"1\",\"limit\":10000}").limit())
+                .isEqualTo(10000);
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> BuildRequestParser.parseSql("{\"sql\":\"" + sql + "a\"}"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
                 "{\"mode\":\"PREVIEW\",\"selector\":\"orders\",\"metrics\":null}",
                 "{\"mode\":\"PREVIEW\",\"selector\":\"orders\",\"groupBy\":[]}",
                 "{\"mode\":\"DIMENSION_VALUES\",\"metrics\":[\"revenue\"],\"dimensionOptionId\":\"region\",\"orderBy\":[]}",

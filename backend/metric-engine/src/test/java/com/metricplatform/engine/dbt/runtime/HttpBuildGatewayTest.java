@@ -44,7 +44,8 @@ class HttpBuildGatewayTest {
                 server(
                         new ArrayList<>(),
                         403,
-                        "{\"error\":{\"code\":\"COLUMN_ACCESS_DENIED\",\"message\":\"private detail\",\"retryable\":false}}");
+                        "{\"error\":{\"code\":\"COLUMN_ACCESS_DENIED\",\"message\":\"private"
+                            + " detail\",\"retryable\":false}}");
         try {
             var input =
                     mapper.readValue(
@@ -66,6 +67,85 @@ class HttpBuildGatewayTest {
 
     private static final UUID BUILD = UUID.fromString("12345678-1234-4234-8234-123456789abc");
     private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+
+    @Test
+    void postsSqlAndBuildScopedPermissionsWithPlatformCredential() throws Exception {
+        var paths = new ArrayList<String>();
+        var policy =
+                new DatasetPolicyContext(
+                        BUILD, List.of(), List.of(new ColumnRule("model.orders", List.of("cost"))));
+        var envelope =
+                new SqlQueryEnvelope(
+                        "select store from orders", 10, List.of("model.orders"), policy);
+        var result =
+                new SqlQueryResult(
+                        BUILD,
+                        "a".repeat(40),
+                        List.of(new SqlColumn("store", "VARCHAR")),
+                        List.of(List.of("001")),
+                        false);
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var body =
+                new java.util.concurrent.atomic.AtomicReference<
+                        com.fasterxml.jackson.databind.JsonNode>();
+        server.createContext(
+                "/",
+                e -> {
+                    paths.add(e.getRequestMethod() + " " + e.getRequestURI());
+                    paths.add(e.getRequestHeaders().getFirst("Authorization"));
+                    body.set(mapper.readTree(e.getRequestBody()));
+                    var bytes = mapper.writeValueAsBytes(result);
+                    e.sendResponseHeaders(200, bytes.length);
+                    try (var out = e.getResponseBody()) {
+                        out.write(bytes);
+                    }
+                });
+        server.start();
+        try {
+            assertThat(client(server).querySql(BUILD, envelope)).isEqualTo(result);
+            assertThat(paths)
+                    .containsExactly("POST /query/sql?build_id=" + BUILD, "Bearer credential");
+            assertThat(body.get())
+                    .isEqualTo(
+                            mapper.readTree(
+                                    """
+                                    {"sql":"select store from orders","limit":10,"allowedDatasetNodeIds":["model.orders"],
+                                     "policy":{"buildId":"%s","rowRules":[],"columnRules":[{"nodeId":"model.orders","columns":["cost"]}]}}
+                                    """
+                                            .formatted(BUILD)));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(
+            strings = {"COLUMN_ACCESS_DENIED", "DATASET_ACCESS_DENIED"})
+    void sqlDenialReturnsOnlyTheFixedDiagnostic(String code) throws Exception {
+        var server =
+                server(
+                        new ArrayList<>(),
+                        403,
+                        "{\"error\":{\"code\":\"" + code + "\",\"message\":\"private\"}}");
+        try {
+            var envelope =
+                    new SqlQueryEnvelope(
+                            "select store from orders",
+                            1,
+                            List.of("model.orders"),
+                            new DatasetPolicyContext(BUILD, List.of(), List.of()));
+            assertThatThrownBy(() -> client(server).querySql(BUILD, envelope))
+                    .isInstanceOfSatisfying(
+                            BuildGateway.Failure.class,
+                            failure -> {
+                                assertThat(failure.status()).isEqualTo(403);
+                                assertThat(failure.error().code()).isEqualTo(code);
+                                assertThat(failure.getMessage()).doesNotContain("private");
+                            });
+        } finally {
+            server.stop(0);
+        }
+    }
 
     @Test
     void deploymentChecksContactGitOnlyOnExplicitRefresh() throws Exception {

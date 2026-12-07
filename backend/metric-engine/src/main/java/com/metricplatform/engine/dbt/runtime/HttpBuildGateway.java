@@ -54,6 +54,7 @@ public class HttpBuildGateway implements BuildGateway {
             REQUEST_VALIDATION_ERROR = "REQUEST_VALIDATION_ERROR";
     private static final String SERVICE_AUTHENTICATION_FAILED = "SERVICE_AUTHENTICATION_FAILED";
     private static final String COLUMN_ACCESS_DENIED = "COLUMN_ACCESS_DENIED";
+    private static final String DATASET_ACCESS_DENIED = "DATASET_ACCESS_DENIED";
     private static final String CATALOG = "/catalog",
             CATALOG_SEARCH = CATALOG + "/search",
             RESOURCES = "/resources/",
@@ -312,6 +313,36 @@ public class HttpBuildGateway implements BuildGateway {
         return result;
     }
 
+    public SqlQueryResult querySql(UUID id, SqlQueryEnvelope request) {
+        if (request.policy() == null
+                || !id.equals(request.policy().buildId())
+                || request.policy().rowRules() == null
+                || request.policy().columnRules() == null
+                || request.allowedDatasetNodeIds() == null
+                || request.allowedDatasetNodeIds().isEmpty())
+            throw new IllegalArgumentException("SQL 查询权限与构建不匹配");
+        if (token == null || token.isBlank()) throw authenticationFailure();
+        var result =
+                scoped(
+                        id,
+                        call(
+                                POST,
+                                QUERY + "/sql" + parameters(BUILD_ID, id),
+                                request,
+                                SqlQueryResult.class));
+        if (result.columns() == null
+                || result.columns().isEmpty()
+                || result.rows() == null
+                || result.resultTruncated() == null
+                || result.rows().size() > request.limit()
+                || result.columns().stream()
+                        .anyMatch(c -> c == null || c.name() == null || c.type() == null)
+                || result.rows().stream()
+                        .anyMatch(row -> row == null || row.size() != result.columns().size()))
+            throw invalid();
+        return result;
+    }
+
     private static String encode(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
     }
@@ -347,21 +378,19 @@ public class HttpBuildGateway implements BuildGateway {
                 // 服务凭据与平台登录身份独立，不能将上游认证失败透传为浏览器登录过期。
                 if (response.statusCode() == 401 || response.statusCode() == 403) {
                     // 已鉴权指标的业务拒绝保留 403，只下发平台固定消息。
-                    if (response.statusCode() == 403
-                            && body instanceof MetricQueryEnvelope
-                            && columnDenied(bytes))
-                        throw new Failure(
-                                403,
-                                new ErrorView(
-                                        COLUMN_ACCESS_DENIED, "无权限使用指标查询字段", false, null, null));
-                    throw new Failure(
-                            502,
-                            new ErrorView(
-                                    SERVICE_AUTHENTICATION_FAILED,
-                                    "dbt-service 认证失败，请检查平台与服务的令牌配置",
-                                    false,
-                                    null,
-                                    null));
+                    if (response.statusCode() == 403) {
+                        String code = denialCode(bytes);
+                        if (body instanceof MetricQueryEnvelope
+                                && COLUMN_ACCESS_DENIED.equals(code))
+                            throw new Failure(
+                                    403, new ErrorView(code, "无权限使用指标查询字段", false, null, null));
+                        if (body instanceof SqlQueryEnvelope
+                                && (COLUMN_ACCESS_DENIED.equals(code)
+                                        || DATASET_ACCESS_DENIED.equals(code)))
+                            throw new Failure(
+                                    403, new ErrorView(code, "无权限使用所选数据集或字段", false, null, null));
+                    }
+                    throw authenticationFailure();
                 }
                 if (response.statusCode() < 200 || response.statusCode() >= 300) {
                     var node = mapper.readTree(bytes);
@@ -415,20 +444,31 @@ public class HttpBuildGateway implements BuildGateway {
                     case ResourceView v -> v.buildId();
                     case AvailableDimensionsView v -> v.buildId();
                     case ResultPage v -> v.buildId();
+                    case SqlQueryResult v -> v.buildId();
                     default -> null;
                 };
         if (!id.equals(actual)) throw invalid();
         return value;
     }
 
-    private boolean columnDenied(byte[] body) {
+    private String denialCode(byte[] body) {
         try {
             var error = mapper.readTree(body);
-            return error != null
-                    && COLUMN_ACCESS_DENIED.equals(error.path(ERROR).path(CODE).asText());
+            return error == null ? null : error.path(ERROR).path(CODE).textValue();
         } catch (IOException ignored) {
-            return false;
+            return null;
         }
+    }
+
+    private static Failure authenticationFailure() {
+        return new Failure(
+                502,
+                new ErrorView(
+                        SERVICE_AUTHENTICATION_FAILED,
+                        "dbt-service 认证失败，请检查平台与服务的令牌配置",
+                        false,
+                        null,
+                        null));
     }
 
     private static Failure invalid() {

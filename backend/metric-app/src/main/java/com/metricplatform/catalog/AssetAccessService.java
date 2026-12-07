@@ -59,11 +59,15 @@ public class AssetAccessService {
             boolean granted) {}
 
     private GrantedQuery query(UUID build) {
+        requireCurrent(build);
+        return new GrantedQuery(
+                build, store.members(build, PlatformPrincipal.current().identityId()), gateway);
+    }
+
+    public void requireCurrent(UUID build) {
         var target = store.target(build);
         if (!build.equals(deployed.current(target)))
             throw new ResponseStatusException(HttpStatus.GONE, "该部署版本已失效，请刷新资产列表");
-        return new GrantedQuery(
-                build, store.members(build, PlatformPrincipal.current().identityId()), gateway);
     }
 
     public QueryRequest check(UUID build, QueryRequest input) {

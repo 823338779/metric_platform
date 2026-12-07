@@ -31,7 +31,7 @@ public class QueryService {
     /** 执行前重新检查账号当前的资产授权。 */
     private final AssetAccessService access;
 
-    /** 仅指标取数使用当前账号及固定构建的行列规则。 */
+    /** 取数使用当前账号及固定构建的行列规则。 */
     private final DatasetPolicyResolver policies;
 
     private static final String SUCCESS = "SUCCEEDED", DENIED = "DENIED", FAILED = "FAILED";
@@ -87,6 +87,32 @@ public class QueryService {
                     principal.identityId(),
                     request.mode().name(),
                     outcome);
+        }
+    }
+
+    public SqlQueryResult submitSql(UUID buildId, String body) {
+        var actor = PlatformPrincipal.current();
+        ownership.requireTenantBuild(buildId);
+        String outcome = FAILED;
+        try {
+            var request = BuildRequestParser.parseSql(body);
+            builds.getBuild(buildId);
+            access.requireCurrent(buildId);
+            var envelope = policies.resolveSql(buildId, actor, request);
+            access.requireLive(buildId);
+            var result = gateway.querySql(buildId, envelope);
+            if (!buildId.equals(result.buildId())) throw new MismatchedBuild();
+            outcome = SUCCESS;
+            return result;
+        } catch (BuildGateway.Failure failure) {
+            outcome = failure.error().code();
+            throw failure;
+        } catch (SecurityException
+                | org.springframework.security.access.AccessDeniedException failure) {
+            outcome = DENIED;
+            throw failure;
+        } finally {
+            audit.record(UUID.randomUUID(), buildId, actor.identityId(), "SQL", outcome);
         }
     }
 }
